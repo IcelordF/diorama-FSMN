@@ -69,7 +69,7 @@ try{
  await page.click('[data-action=board]');
  const saved=await page.evaluate(()=>atlasInspect.state().time);
  await page.waitForTimeout(600);assert.equal(await page.evaluate(()=>atlasInspect.state().time),saved);
- await page.click('#modeSim');await page.click('#boardBtn');assert.equal(await page.locator('button.service').count(),4);await page.click('[data-train=argento]');assert.ok(await page.locator('#drawer').isHidden());
+ await page.click('#modeSim');await page.click('#boardBtn');assert.equal(await page.locator('button.service').count(),7);await page.click('[data-train=argento]');assert.ok(await page.locator('#drawer').isHidden());
  await page.evaluate(()=>atlasInspect.shot('platform',.84,'italo'));
  await page.screenshot({path:dest+'selezione-treno.png'});
  const canvas=await page.locator('#scene').boundingBox();

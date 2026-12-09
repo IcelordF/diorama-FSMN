@@ -173,6 +173,11 @@ function railway(b){
   for(let z=rear;z<end;z+=1){let xx=pathX(n,z);b.box(M.wood,xx,.095,z,2.52,.13,.23,0,Math.atan2(pathX(n,z+.5)-xx,.5))}
   for(let k of [-.7175,.7175])for(let z=rear;z<end;z+=4){let Z=Math.min(end,z+4),x1=pathX(n,z)+k,x2=pathX(n,Z)+k;b.box(M.steel,(x1+x2)/2,.23,(Z+z)/2,.095,.15,Math.hypot(x2-x1,Z-z)+.025,0,Math.atan2(x2-x1,Z-z))}
   trackEnd(b,n,x,end);
+  if(n>=5&&n<=16){
+   b.box(M.stone,x,.665,50.35,2.1,.19,.58);
+   b.box(M.grass,x,.782,50.35,1.96,.07,.46);
+   b.leaf(leaves[n%leaves.length],x,.98,50.35,.72,.48,.42);
+  }
   if(n%2===0&&n<=16){
    const px=n===16?x+4.4:x+6.4,pw=n===16?5.4:9.1;
    let start=-204,finish=n===2?buffer(3):end;

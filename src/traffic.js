@@ -9,7 +9,10 @@ export const fleet=[
  {type:'freccia',name:'Frecciarossa 1000',operator:'Trenitalia',code:'FR 9535',from:'Milano Centrale',to:'Roma Termini',track:10,cars:8,length:202,w:2.924,h:4.08,route:'east',dwell:170},
  {type:'rock',name:'Regionale Rock',operator:'Trenitalia · Toscana',code:'R 18473',from:'Empoli',to:'Pisa Centrale',track:3,cars:5,length:136.8,w:2.8,h:4.3,route:'west',dwell:125},
  {type:'italo',name:'Italo AGV 575',operator:'Italo',code:'IT 8938',from:'Roma Termini',to:'Torino Porta Nuova',track:12,cars:11,length:200,w:2.985,h:3.98,route:'east',dwell:155},
- {type:'argento',name:'Frecciargento ETR 485',operator:'Trenitalia',code:'FA 8596',from:'Roma Termini',to:'Genova Piazza Principe',track:8,cars:9,length:236.6,w:2.8,h:4,route:'central',dwell:140}
+ {type:'argento',name:'Frecciargento ETR 485',operator:'Trenitalia',code:'FA 8596',from:'Roma Termini',to:'Genova Piazza Principe',track:8,cars:9,length:236.6,w:2.8,h:4,route:'central',dwell:140},
+ {type:'etr500',name:'Frecciarossa ETR 500',operator:'Trenitalia',code:'FR 9521',from:'Milano Centrale',to:'Napoli Centrale',track:14,cars:13,length:327.6,w:2.86,h:4,route:'eastOuter',dwell:182},
+ {type:'vivalto',name:'Regionale Vivalto · E.464',operator:'Trenitalia',code:'R 18658',from:'Arezzo',to:'Pistoia',track:6,cars:6,length:146.05,w:2.725,h:4.30,route:'central',dwell:142},
+ {type:'mdvc',name:'Regionale MDVC · E.464',operator:'Trenitalia',code:'R 18264',from:'Prato Centrale',to:'Livorno Centrale',track:5,cars:6,length:147.75,w:2.80,h:3.85,route:'west',dwell:155}
 ];
 export function pathX(track,z){
  const straight=track>=16?253:207;
@@ -17,6 +20,9 @@ export function pathX(track,z){
  return railX(track)+( (track>=17?69:track<6?-48:track<10?-17:track<14?22:47)-railX(track))*ease(t);
 }
 const roster={
+ etr500:[['FR 9521','Napoli Centrale'],['FR 9544','Milano Centrale']],
+ vivalto:[['R 18658','Pistoia'],['R 18877','Arezzo']],
+ mdvc:[['R 18264','Livorno Centrale'],['R 18554','Vernio']],
  argento:[['FA 8596','Genova Piazza Principe'],['FA 8591','Roma Termini']],
  freccia:[['FR 9535','Roma Termini'],['FR 9422','Venezia S. Lucia'],['FR 9551','Napoli Centrale'],['FR 9630','Milano Centrale']],
  rock:[['R 18473','Pisa Centrale'],['R 18841','Arezzo'],['R 18226','Prato Centrale'],['R 18515','Livorno Centrale']],
@@ -32,7 +38,7 @@ export class Traffic{
   this.time=0;this.events=[];this.locks=new Map();
   // Two independent arrivals are visible immediately, with the silver Pendolino
   // reversing alongside them soon after the opening shot.
-  const opening=[['arrival',22],['arrival',32],['dwell',18],['dwell',124]];
+  const opening=[['arrival',22],['arrival',32],['dwell',18],['dwell',124],['dwell',148],['dwell',29],['dwell',57]];
   this.trains=fleet.map((v,i)=>{
    const [state,elapsed]=opening[i],scheduled=(state==='arrival'?76+v.dwell:v.dwell)-elapsed;
    const train={...v,state,elapsed,scheduled,trip:0,reverse:false,doors:0,z:approachStart};

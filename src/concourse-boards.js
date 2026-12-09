@@ -14,7 +14,14 @@ export function createConcourseBoards(scene){
   }
   screens[kind]={texture,title,placeName,key:''};
  }
+ const strip=canvas(1140,188,()=>{}),stripM=mat('#fff',.59,0,{map:strip,emissive:'#ffe4b2',emissiveMap:strip,emissiveIntensity:.71});
+ for(const x of [-30,-5,20,45]){
+  const sign=new T.Mesh(new T.PlaneGeometry(10.7,1.76),stripM);
+  sign.position.set(x,5.74,47.55);sign.rotation.y=Math.PI;scene.add(sign);
+  fixtures.box(M.black,x,5.74,47.656,10.8,1.81,.16);
+ }
  fixtures.finish(scene);
+ let stripKey='';
  return (kind,rows,clock)=>{
   const panel=screens[kind],visible=rows.slice(0,9),key=JSON.stringify([visible,clock]);
   if(key===panel.key)return;
@@ -34,5 +41,15 @@ export function createConcourseBoards(scene){
    [r.code,r.to,r.time,r.status,String(r.track)].forEach((text,j)=>g.fillText(text,columns[j],y+26,[160,335,90,265,68][j]));
   }
   panel.texture.needsUpdate=true;
+  if(kind==='departure'&&key!==stripKey){
+   stripKey=key;const g=strip.image.getContext('2d');
+   g.fillStyle='#151719';g.fillRect(0,0,1140,188);g.fillStyle='#f9ebce';g.font='23px Arial';g.fillText('Partenze / Departures',19,28);
+   for(const [i,row] of visible.slice(0,6).entries()){
+    const x=i<3?19:587,y=65+(i%3)*49;
+    g.fillStyle='#ffac4c';g.font='bold 24px monospace';
+    g.fillText(row.code,x,y,124);g.fillText(row.to,x+130,y,227);g.fillText(row.time,x+367,y,72);g.fillText(row.track,x+450,y,88);
+   }
+   strip.needsUpdate=true;
+  }
  };
 }

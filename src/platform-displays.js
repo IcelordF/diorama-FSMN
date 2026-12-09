@@ -1,6 +1,6 @@
 import {T,M,Batch,canvas,mat,label} from './model.js';
 import {buffer,railX,side} from './traffic.js';
-import {vehicleSegments} from './vehicles.js';
+import {vehicleSegments,powerCar} from './vehicles.js';
 
 function screen(parent,x,y,z,w,h,material){
  const mesh=new T.Mesh(new T.PlaneGeometry(w,h),material);
@@ -70,7 +70,9 @@ export function createPlatformDisplays(scene){
   for(const s of sectors){
    const actor=stationed.get(s.track),ends=coaches.get(s.track);
    const index=actor&&s.z<=actor.z?ends.findIndex(z=>s.z>=z):-1;
-   const number=index<0?0:actor.reverse?ends.length-index:index+1;
+   const ordered=ends?.map((_,i)=>i).filter(i=>!powerCar(actor,i));
+  const order=index<0?-1:ordered.indexOf(index);
+  const number=order<0?0:actor.reverse?ordered.length-order:order+1;
    for(const mesh of s.faces)mesh.material=sectorMaterials[number]??sectorMaterials[0];
   }
  };

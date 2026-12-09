@@ -15,7 +15,7 @@ try {
   await page.evaluate(([n,p])=>atlasInspect.shot(n,p),[name,phase]);const sky=phase===.045?'golden':phase===.84?'day':'night';await page.screenshot({path:out+name+'-'+sky+'.png',timeout:120000});console.log('captured',name,sky);
  }
  await page.evaluate(()=>atlasInspect.advance(51));
- for(let type of ['rock','italo','freccia','argento']){await page.evaluate(t=>atlasInspect.shot('platform',.045,t),type);await page.screenshot({path:out+type+'-platform.png',timeout:120000})}
+ for(let type of ['rock','italo','freccia','argento','etr500','vivalto','mdvc']){await page.evaluate(t=>atlasInspect.shot('platform',.045,t),type);await page.screenshot({path:out+type+'-platform.png',timeout:120000})}
  const state=()=>page.evaluate(()=>atlasInspect.state());
  await page.evaluate(()=>atlasInspect.shot('overview',.045));let st=await state();
  await page.mouse.move(770,430);await page.mouse.down();await page.mouse.move(940,458,{steps:5});await page.mouse.up();assert.notDeepEqual((await state()).camera,st.camera);
@@ -24,7 +24,7 @@ try {
  const cdp=await page.context().newCDPSession(page);const touch=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([x,y,id])=>({x,y,id}))});
  st=await state();await touch('touchStart',[[700,400,1]]);await touch('touchMove',[[815,410,1]]);await touch('touchEnd',[]);assert.notDeepEqual((await state()).camera,st.camera);
  st=await state();await touch('touchStart',[[674,410,1],[761,410,2]]);await touch('touchMove',[[660,427,1],[804,427,2]]);await touch('touchMove',[[650,437,1],[835,437,2]]);await touch('touchEnd',[]);const moved=await state();assert.notDeepEqual(moved.camera,st.camera);assert.notDeepEqual(moved.target,st.target);
- await page.click('#boardBtn');assert.equal(await page.locator('.service').count(),4);await page.click('#close');await page.click('#roof');assert.equal(await page.getAttribute('#roof','aria-pressed'),'true');await page.click('#roof');
+ await page.click('#boardBtn');assert.equal(await page.locator('.service').count(),7);await page.click('#close');await page.click('#roof');assert.equal(await page.getAttribute('#roof','aria-pressed'),'true');await page.click('#roof');
  for(let i=0;i<30;i++){
  await page.evaluate(()=>atlasInspect.advance(20));
  const snap=await state();

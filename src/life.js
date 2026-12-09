@@ -1,6 +1,6 @@
 import {T,M,mat,rand,choose} from './model.js';
 import {railX,side,stopZ,clamp} from './traffic.js';
-import {vehicleSegments,firstDoorLocal} from './vehicles.js';
+import {vehicleSegments,firstDoorLocal,powerCar} from './vehicles.js';
 import {waitingSeats} from './station-interior.js';
 import {aisleWalker,transferPose,legPose} from './pedestrians.js';
 const {PI}=Math;
@@ -31,6 +31,7 @@ export function passengers(scene,traffic){
   for(let i=0;i<lens.length;i++){
    const flip=i===lens.length-1,local=firstDoorLocal(s,lens[i]);
    const doorOffset=-distance-lens[i]/2+(flip?-local:local);distance+=lens[i];
+   if(powerCar(s,i))continue;
    for(let j=0;j<4;j++)add(0,.7,0,'transfer',{train:s,doorOffset,alight:j<2,slot:j%2,
     lane:j<2?3.08+j*.54:4.16+(j%2)*.56,stagger:rand(0,1.3),speed:rand(.94,1.25)})
   }

@@ -58,10 +58,15 @@ export function ticketOffice(b){
  inscription(b,'BIGLIETTERIA',wallX-.225,5.69,74,14,1.02,-Math.PI/2);
  for(let i=0;i<8;i++){
   const z=65+i*2.56;
-  b.box(M.darkGlass,wallX-.34,2.8,z,.07,2.28,2.37);
+  b.box(M.glassRoof,wallX-.34,3.50,z,.07,.87,2.37);
+  b.box(M.darkGlass,wallX-.335,2.49,z,.07,1.14,2.37);
+  b.box(M.red,wallX-.38,2.947,z,.105,.15,2.36);
+  b.box(M.lamp,wallX-.424,2.26,z,.045,.36,.25);
+  for(const d of [1.65,2.65])b.cyl(M.steel,wallX-d,1.13,z+.98,.055,.99);
+  b.box(M.red,wallX-2.15,1.53,z+.98,1.0,.07,.04);
   b.box(M.wood,wallX-.83,1.68,z,1.0,.22,2.36);
   b.box(M.iron,wallX-.54,2.89,z+1.24,.28,2.77,.062);
-  label(b,String(i+12),wallX-.39,3.56,z,1.06,.53,-Math.PI/2,'#e8e4d8','#3b5050');
+  label(b,String(i+12),wallX-.39,3.56,z,1.06,.53,-Math.PI/2,'#252927','#c7c7b7');
  }
  for(const z of [65.5,76.26,80.8])kiosk(b,12.92,z);
  for(const [x,z,yaw] of waitingSeats)seat(b,x,z,yaw);
@@ -77,6 +82,20 @@ export function concourseWall(b){
   const x=i<8?-50+i*4.65:17.2+(i-8)*4.65;
   b.box(M.iron,x,6.72,60.68,4.61,1.22,.13);
   b.place(plane,archMaterials[(i+Math.floor(i/4))%3],x,6.72,60.602,4.55,1.15,1,0,Math.PI);
+ }
+ const shopX=-20.9;
+ b.box(M.black,shopX,2.38,60.196,6.32,3.54,.20);
+ b.box(M.lightStone,shopX,2.27,60.077,5.98,3.11,.12);
+ b.box(M.lamp,shopX,3.70,59.991,5.62,.08,.08);
+ label(b,'la Feltrinelli',shopX,3.32,59.977,4.92,.49,Math.PI,'#ee6d3e','#322322');
+ for(const k of [-1,1]){
+  const x=shopX+k*2.15;
+  b.box(M.wood,x,1.56,59.96,1.06,1.65,.18);
+  for(let row=0;row<3;row++)for(let copy=0;copy<5;copy++){
+   const shelf=[M.red,M.teal,M.cream,M.iron][(copy+row)%4];
+   b.box(shelf,x-.42+copy*.21,1.21+row*.43,59.85,.16,.29,.12);
+  }
+  b.box(M.iron,shopX+k*2.94,2.34,59.84,.12,3.27,.14);
  }
  for(const [x,text] of [[-43,'SALA DI ATTESA'],[-35,'SANPAOLO'],[-26,'TABACCHI'],[23,'BIGLIETTI SELF SERVICE'],[34,'FRECCIA LOUNGE']]){
   inscription(b,text,x,4.9,60.54,8.6,.69,Math.PI);
