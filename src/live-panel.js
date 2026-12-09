@@ -31,7 +31,10 @@ export function livePanel(root,board,feeds,kind,now,actors){
   health.append((c.op==='italo'?'Italo':'Trenitalia')+' · '+(c.stamp?'feed '+localClock(c.stamp)+(c.ok?'':' · scaduto'):'in attesa')+(feeds.online[c.op]===false?' · collegamento interrotto':''),element('br'));
  }
  const note=element('p','Ora di Firenze. «Da orario» indica una corsa senza previsione aggiornata. Il trattino indica un binario non comunicato. Posizioni, veicoli e imbarco in 3D sono ricostruzioni.','feedStatus');
- sections.append(health,source,note);
+ if(rows.length&&board.conditions.some(c=>c.ok)&&!actors.length){
+  health.append('Nessun convoglio posizionabile in 3D con i dati attuali.');
+ }
+ tabs.after(health);sections.append(source,note);
  const oldScroll=root.parentElement.scrollTop,focus=root.contains(document.activeElement)?document.activeElement.dataset.kind:null;
  root.replaceChildren(sections);root.parentElement.scrollTop=oldScroll;
  if(focus)tabs.querySelector('[data-kind="'+focus+'"]')?.focus({preventScroll:true});

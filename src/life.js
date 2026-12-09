@@ -17,6 +17,10 @@ export function passengers(scene,traffic){
  aisle(20,-47,64,53.0,.62,1);aisle(17,-47,64,56.2,.62,-1);
  aisle(9,-22.5,-4,69.2,.62,1);aisle(13,2,70,94.1,.22,-1);aisle(8,-69,-30,92,.22,1);
  aisle(16,-11,75,139.55,-5.43,1,.19);aisle(7,-11,75,140.55,-5.43,-1,.18);
+ // Walkers on the exposed eastern platforms keep to either side of the lamp columns.
+ for(const [x,z1,z2,count] of [[railX(16)+3.2,-236,-119,8],[railX(16)+5.5,-117,-238,6],[74.6,-230,-149,5],[78,-151,-229,4]]){
+  for(let i=0;i<count;i++)add(x,.7,z1,'aisle',{ax:x,bx:x,az:z1,bz:z2,speed:rand(.9,1.22),phase:i*Math.abs(z2-z1)/count});
+ }
  for(let n=0;n<16;n+=2)for(let i=0;i<5;i++)add(railX(n)+rand(8.9,9.7),.7,rand(-145,n<6?-61:41),'waiting');
  for(const s of traffic.trains){const lens=vehicleSegments(s);let distance=0;
   for(let i=0;i<lens.length;i++){

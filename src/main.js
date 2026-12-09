@@ -30,12 +30,13 @@ function playLive(now){
  }
  actors=liveActors(liveData.calls,now,fleet,stopZ,rear);
  actorByType.clear();
- const used=new Set();
+ const used=new Set(),counts=new Map();
  for(const actor of actors){
   const first=!actorByType.has(actor.type),i=fleet.findIndex(s=>s.type===actor.type);
   if(first){actorByType.set(actor.type,actor);trains[i].update(actor)}
   else{
-   const key=actor.type+'/'+actor.track;used.add(key);
+   const slot=(counts.get(actor.type)??0)+1;counts.set(actor.type,slot);
+   const key=actor.type+'/'+slot;used.add(key);
    if(!extraModels.has(key))extraModels.set(key,{model:createTrain(scene,actor),template:actor});
    extraModels.get(key).model.update(actor);
   }
@@ -71,6 +72,11 @@ function routeDevices(){
 const boardCanvas=document.createElement('canvas');boardCanvas.width=1024;boardCanvas.height=384;const boardCtx=boardCanvas.getContext('2d'),boardTexture=new T.CanvasTexture(boardCanvas);boardTexture.colorSpace=T.SRGBColorSpace;
 const boardM=mat('#ffffff',.54,.02,{map:boardTexture,emissive:'#ffffff',emissiveMap:boardTexture,emissiveIntensity:.7});
 for(let z of [59.22,59.42]){const display=new T.Mesh(new T.PlaneGeometry(7.5,2.4),boardM);display.position.set(-12,5.25,z);if(z<59.3)display.rotation.y=Math.PI;scene.add(display)}
+// The inset station clock displays hours above minutes, as in the façade reference.
+const clockFace=document.createElement('canvas');clockFace.width=96;clockFace.height=160;
+const clockPaint=clockFace.getContext('2d'),clockMap=new T.CanvasTexture(clockFace);clockMap.colorSpace=T.SRGBColorSpace;
+const clockMesh=new T.Mesh(new T.PlaneGeometry(1.38,2.32),mat('#d6d5bd',.64,.06,{map:clockMap,emissive:'#d6cdb9',emissiveMap:clockMap,emissiveIntensity:.23}));
+clockMesh.position.set(1.2,6.65,88.62);scene.add(clockMesh);let clockKey='';
 const boardSupport=new Batch();boardSupport.box(M.black,-12,5.25,59.32,7.76,2.65,.16);for(let xx of [-14.7,-9.3])boardSupport.box(M.iron,xx,8.25,59.32,.11,2,.12);boardSupport.finish(scene);
 let paused=false,speed=1,lightingOffset=0,lightPhase=0,viewId='overview',tour=true,manualUntil=0,interacting=false,roofCut=false,autoCut=false,tourAge=0,drawer=null;
 const V=(x,y,z)=>new T.Vector3(x,y,z),openingTarget=V(0,2,-47),openVector=V(277,202,391);
@@ -154,6 +160,8 @@ function refreshBoard(){
   g.font='20px monospace';g.fillText('ORA      TRENO        '+(arrivals?'PROVENIENZA':'DESTINAZIONE')+'                 BIN.',27,99);
   rows.slice(0,4).forEach((r,i)=>{const y=144+i*63;g.fillStyle='#dbb776';g.font='bold 29px monospace';g.fillText(r.time,27,y);g.fillText(r.code,164,y,210);g.fillText(r.to,398,y,490);g.fillText(String(r.track),933,y);g.font='17px monospace';g.fillStyle='#b8c2ad';g.fillText(r.status.toUpperCase(),398,y+21)});boardTexture.needsUpdate=true;
  }
+ if(clockKey!==current){clockKey=current;const [hh,mm]=current.split(':');clockPaint.fillStyle='#313936';clockPaint.fillRect(0,0,96,160);
+  clockPaint.font='bold 64px Georgia';clockPaint.textAlign='center';clockPaint.fillStyle='#e7e6d6';clockPaint.fillText(hh,48,69);clockPaint.fillText(mm,48,143);clockMap.needsUpdate=true}
  $('#time').textContent=current;
  if(drawer!=='board')return;
  const panelKey=liveMode?key+catalogKey+actors.map(a=>a.id).join():key;

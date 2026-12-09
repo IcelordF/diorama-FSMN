@@ -12,7 +12,7 @@ export const fleet=[
  {type:'argento',name:'Frecciargento ETR 485',operator:'Trenitalia',code:'FA 8596',to:'Genova Piazza Principe',track:8,cars:9,length:236.6,w:2.8,h:4,route:'central',dwell:140}
 ];
 export function pathX(track,z){
- const straight=207;
+ const straight=track>=16?253:207;
  const t=clamp((-z-straight)/(291-straight));
  return railX(track)+( (track>=17?69:track<6?-48:track<10?-17:track<14?22:47)-railX(track))*ease(t);
 }

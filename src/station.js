@@ -59,6 +59,8 @@ function stationHall(b,roof){
  // Main bar, side entrances and tranverse concourse. The interior starts above rail level.
  for(const [x,z,w,d] of [[10,62.75,126,28.5],[-38,84.25,30,14.5],[28.25,84.25,89.5,14.5],[-19.75,89.5,6.5,4]])b.box(M.marble,x,.29,z,w,.58,d);
  for(let x=-52;x<72;x+=6)b.box(M.redMarble,x,.595,56,1.45,.035,11);
+ // Alternating dark and pale bands in the ticket-hall pavement.
+ for(let x=-23.3;x<-2.4;x+=3.65)b.box(M.greenMarble,x,.595,74,.62,.025,23.5);
  // Main southern elevation; the waterfall projects forward of the long east wing.
  const front=88;for(let [x,w,h] of [[-39,25,8.5],[35,72,12.2]]){
  b.box(M.stone,x,(h+3.1)/2,front,w,h-3.1,1.1);b.box(M.iron,x,3.32,front+.54,w,.17,.19);
@@ -136,17 +138,21 @@ function railway(b){
  // Beyond the end of the main canopies the east footpath reaches the
  // staggered 17/18 buffers and their narrow island at piazzale Montelungo.
  const ex=railX(16)+4.4;
- b.box(M.concrete,ex,.33,-216,5.4,.68,128);
+ b.box(M.concrete,ex,.33,-226.5,5.4,.68,45);
  b.box(M.concrete,69.9,.33,-146,16.3,.68,7);
- b.box(M.concrete,76.3,.33,-210,6.8,.68,131);
- for(const x of [73.15,79.45])b.box(M.yellow,x,.69,-212,.17,.025,125);
- for(let z=-266;z<-146;z+=19){lamp(b,76.45,z,4.6,.68);if(z%2)bench(b,76.45,z+5,.67)}
+ b.box(M.concrete,76.3,.33,-196.75,6.8,.68,104.5);
+ for(const x of [73.15,79.45])b.box(M.yellow,x,.69,-196.75,.17,.025,104.5);
+ for(let z=-241;z<-146;z+=16){lamp(b,76.45,z,4.6,.68);if((z+241)%32===0)bench(b,76.45,z+5,.67)}
  for(const [x,z,num] of [[ex,42,'16'],[ex,-120,'16'],[76.1,-154,'17'],[77,-183,'18']]){
   b.box(M.iron,x,2.1,z,.16,2.95,.16);
   label(b,num,x,3.8,z+.08,2.15,1.26,0,'#ffffff','#153752');
   label(b,num,x,3.8,z-.08,2.15,1.26,PI,'#ffffff','#153752');
  }
  label(b,'17 · 18   ↑',ex,3.04,-119.9,3.6,.55,0,'#ffffff','#153752');
+ for(let z=-247;z<-150;z+=46){
+  b.cyl(M.iron,85,4.7,z,.2,9.4);b.beam(M.iron,62,9.2,z,85,9.2,z,.16);
+  b.beam(M.iron,85,7.7,z,81.4,9.2,z,.12);
+ }
  for(let z=-268;z<42;z+=47){
   for(const x of [-84,63]){b.cyl(M.iron,x,4.75,z,.23,9.5);b.beam(M.iron,x,7.3,z,x+(x<0?5:-5),9.35,z,.12)}
   b.beam(M.iron,-84,9.4,z,63,9.4,z,.15);

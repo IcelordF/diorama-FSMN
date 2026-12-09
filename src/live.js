@@ -82,7 +82,15 @@ export function compileBoard(index,feeds,now){
    add([u.id,'',number,cat,origin||'Origine da comunicare',dest||'Destinazione da comunicare',at,dt,''],d,u,true);
   }
  }
- return {calls,conditions};
+ // The static provider can publish several operational variants for one public
+ // service. Keep the most informative observation for that station call.
+ const unique=new Map();
+ for(const c of calls){
+  const key=JSON.stringify([c.op,c.number||c.id,c.cat,c.from,c.to,c.arrival?.plan??c.arrival?.when,c.departure?.plan??c.departure?.when]);
+  const rank=(c.cancelled?8:0)+(c.rtTrack?4:0)+(c.arrival?.estimate?1:0)+(c.departure?.estimate?1:0);
+  if(!unique.has(key)||unique.get(key).rank<rank)unique.set(key,{rank,call:c});
+ }
+ return {calls:[...unique.values()].map(item=>item.call),conditions};
 }
 export function displayed(calls,kind,now){
  return calls.filter(c=>c[kind]&&c[kind].when>=now-300&&c[kind].when<=now+6*3600).sort((a,b)=>a[kind].when-b[kind].when);
