@@ -1,0 +1,31 @@
+name: Firenze timetable
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/index_station.py
+      - name: Publish compact timetable
+        run: |
+          mkdir -p "$RUNNER_TEMP/timetable"
+          cp public/data/smn.json "$RUNNER_TEMP/timetable/"
+          cd "$RUNNER_TEMP/timetable"
+          git init -q -b station-data
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" fetch --depth=1 origin station-data
+          git reset --mixed FETCH_HEAD
+          git add smn.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh Firenze SMN timetable"
+            git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin HEAD:station-data
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
