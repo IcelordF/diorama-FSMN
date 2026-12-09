@@ -17,7 +17,7 @@ export function livePanel(root,board,feeds,kind,now,actors){
  for(const c of rows){
   const ev=c[kind],actor=actors.find(a=>a.id===c.id);
   const el=element('button',null,'service');el.dataset.call=c.id;el.title='Fermate del treno '+c.number;
-  if(actor)el.dataset.actor=c.id;
+  if(actor){el.dataset.actor=c.id;if(actor.state==='dwell')el.dataset.stopped=''}
   el.append(element('strong',localClock(ev.plan??ev.when)),element('b',kind==='arrival'?c.from:c.to),
     element('small','Bin. '+formatPlatform(ev),'track'));
   const detail=[c.cat+' '+c.number,eventStatus(c,ev)];

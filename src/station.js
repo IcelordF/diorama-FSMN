@@ -1,3 +1,4 @@
+import {addStationStructure} from './station-structure.js';
 import {T,Batch,M,mat,rand,choose,label,pool,canvas,photo,contact} from './model.js';
 import {railX,buffer,pathX,rear,fleet} from './traffic.js';
 const {PI}=Math;
@@ -55,12 +56,52 @@ function annex(b,x,z,w,d,h){
  for(let xx=x-w/2+1.8;xx<x+w/2-1;xx+=3.55)b.box(M.darkGlass,xx,h*.58,z+k*(d/2+.03),2,1.8,.08)
  }
 }
-function stationHall(b,roof){
+function ticketEntrance(b,roof){
+ const z=85.6,cx=-.8;
+ for(let plazaZ=68;plazaZ<=87;plazaZ+=2.25)b.box(M.redMarble,cx,.604,plazaZ,29,.037,1.02);
+ b.box(M.lightStone,cx,6.12,z,28,4.35,.76);
+ for(const x of [cx-13.6,cx-4.9,cx+4.9,cx+13.6])b.box(M.lightStone,x,2.52,z,.94,3.8,.85);
+ for(const x of [cx-9.15,cx,cx+9.15]){
+  b.box(M.iron,x,3.91,z,8.35,1.05,.34);
+  b.box(M.glassRoof,x,3.93,z-.19,8.12,.8,.08);
+  for(let offset=-3.9;offset<=3.9;offset+=.64)b.box(M.iron,x+offset,3.94,z-.23,.058,.86,.09);
+  for(const k of [-1,1]){
+   b.box(M.darkGlass,x+k*3.23,1.95,z,1.55,2.72,.13);
+   b.box(M.iron,x+k*4,2.15,z,.12,3.46,.21);
+   b.box(M.iron,x+k*2.52,2.15,z,.11,3.46,.21);
+  }
+  b.box(M.iron,x,3.5,z,8.35,.12,.32);
+ }
+ const inscription=canvas(800,85,g=>{
+  g.font='600 55px Arial';g.letterSpacing='15px';g.textAlign='center';g.fillStyle='#242824';g.fillText('SALONE BIGLIETTI',400,62,754);
+ });
+ b.place(new T.PlaneGeometry(25,2.66),mat('#ffffff',.87,0,{map:inscription,alphaTest:.4}),cx,5.64,z-.387,1,1,1,0,PI);
+ // Steel ribs and smaller panes over the ticket-hall portals.
+ for(let x=cx-13.4;x<=cx+13.4;x+=3.8)roof.box(M.iron,x,11.82,78.5,.31,.36,13);
+ for(let z=72.4;z<85;z+=.8)roof.box(M.iron,cx,11.93,z,27,.096,.065);
+ roof.box(M.glassRoof,cx,12.02,78.5,27,.16,13);
+}
+
+function headConcourse(b,roof){
+ const x=9,z=49.7,width=111,depth=9.8,slope=.37;
+ const sy=9.3;
+ const lantern=mat('#a0b2bb',.28,.12,{emissive:'#8cabb9',emissiveIntensity:.42});
+ for(let lane=0;lane<6;lane++)b.box(lane%2?M.redMarble:M.greenMarble,4,.605,51.8+lane*1.72,111,.035,.68);
+ roof.box(lantern,x,sy,z,width,.22,depth,slope);
+ roof.box(M.copper,x,sy+1.79,z+9,width,.27,8.8);
+ for(let offset=-width/2;offset<=width/2;offset+=5.5)roof.box(M.iron,x+offset,sy-.14,z,.27,.25,depth+.2,slope);
+ for(let offset=-width/2;offset<=width/2;offset+=.83)roof.box(M.steel,x+offset,sy-.13,z,.045,.047,depth,slope);
+ for(let d=-depth/2;d<=depth/2;d+=.93)roof.box(M.iron,x,sy-Math.sin(slope)*d-.14,z+Math.cos(slope)*d,width,.059,.071,slope);
+ for(let x=-44;x<65;x+=8.7)b.box(M.lightStone,x,4.15,45.1,.64,7.05,.64);
+}
+
+function stationHall(b,roof,hasStructure){
  // Main bar, side entrances and tranverse concourse. The interior starts above rail level.
  for(const [x,z,w,d] of [[10,62.75,126,28.5],[-38,84.25,30,14.5],[28.25,84.25,89.5,14.5],[-19.75,89.5,6.5,4]])b.box(M.marble,x,.29,z,w,.58,d);
  for(let x=-52;x<72;x+=6)b.box(M.redMarble,x,.595,56,1.45,.035,11);
  // Alternating dark and pale bands in the ticket-hall pavement.
  for(let x=-23.3;x<-2.4;x+=3.65)b.box(M.greenMarble,x,.595,74,.62,.025,23.5);
+ if(!hasStructure){
  // Main southern elevation; the waterfall projects forward of the long east wing.
  const front=88;for(let [x,w,h] of [[-39,25,8.5],[35,72,12.2]]){
  b.box(M.stone,x,(h+3.1)/2,front,w,h-3.1,1.1);b.box(M.iron,x,3.32,front+.54,w,.17,.19);
@@ -69,13 +110,15 @@ function stationHall(b,roof){
  }
  label(b,'FIRENZE  S. M. NOVELLA',36,7.15,front+.62,33,1.47,0,'#e2d7bf','#a78866');
  for(const k of [-1,1]){let x=k<0?-53:73;b.box(M.stone,x,8,70,.85,5.3,38);for(let z=52;z<=88;z+=4.2){b.box(M.stone,x,3.4,z,1.08,6.8,.65);b.box(M.darkGlass,x,3.55,z+1.8,.16,3.15,2.9)}}
+ }
  // Marble ticket hall with distinct Siena walls, green piers and white reveals.
- for(let x of [-25,-2])for(let z=62;z<88;z+=7){b.box(M.greenMarble,x,5.45,z,1.25,9.8,1.12);b.box(M.lightStone,x,.91,z,1.46,.65,1.3)}
+ for(let x of (hasStructure?[-22,16]:[-25,-2]))for(let z=62;z<88;z+=7){b.box(M.greenMarble,x,5.45,z,1.25,9.8,1.12);b.box(M.lightStone,x,.91,z,1.46,.65,1.3)}
  b.box(M.lightStone,-28,3.8,73,.7,6.5,24);
- for(let i=0;i<6;i++){b.box(M.greenMarble,4,1.23,64+i*3.3,2.8,1.28,2.9);b.box(M.darkGlass,4,2.45,64+i*3.3,.16,1.2,2.5)}
+ for(let i=0;i<6;i++){const deskX=hasStructure?17:4;b.box(M.greenMarble,deskX,1.23,64+i*3.3,2.8,1.28,2.9);b.box(M.darkGlass,deskX,2.45,64+i*3.3,.16,1.2,2.5)}
  for(let i=0;i<6;i++){let x=10+i*8;b.box(M.marble,x,3.6,64,6.5,6.1,.38);b.box(M.darkGlass,x,2.4,64.22,5.8,3.3,.08);label(b,['CAFFÈ','LIBRERIA','BIGLIETTI'][i%3],x,4.6,64.3,4.8,.55)}
  for(let x=-45;x<72;x+=8){b.box(M.copper,x,7.6,55,.23,.55,13);b.box(M.lamp,x,7.2,56,.14,.12,8);pool(b,x,.63,56,9,10)}
  for(let x=-47;x<69;x+=11)bench(b,x,59,.61,PI/2);
+ if(!hasStructure){
  // Seven glazed strips run from the high ticket-hall roof down two glazed risers.
  const cx=-13.6,cw=25.2;
  for(let [y,z,d] of [[13.4,72.25,26.5],[8.65,88.25,5.5],[5.3,94.5,7]]){
@@ -97,10 +140,12 @@ function stationHall(b,roof){
  for(const x of [-45,-36,53,64]){const y=x<0?8.9:12.6;roof.box(M.iron,x,y+.5,82,2.3,1,1.5);roof.box(M.steel,x,y+1,82,2.45,.13,1.65)}
  // West wing around the short buffers and the via Alamanni entrance.
  annex(b,-49,-4,12,90,6.4);annex(b,-66,40,30,11,7);annex(b,-85.7,-39,5.3,140,6);
+ }
+ if(hasStructure){ticketEntrance(b,roof);headConcourse(b,roof)}
  // Royal pavilion projects on the Valfonda side, with a square plan and stone portico.
  annex(b,77,23,28,28,8.3);b.box(M.lightStone,91,6.7,23,5.2,.7,26);
  for(let z=12;z<35;z+=5.2)b.box(M.lightStone,93,3.3,z,.72,6.6,.72);
- annex(b,69,-55,9,116,6.8)
+ if(!hasStructure)annex(b,69,-55,9,116,6.8)
 }
 function railway(b){
  b.box(M.ballast,-7,-.015,-123,159,.14,346);b.box(M.ballast,77,-.01,-229,18,.14,134);
@@ -126,7 +171,7 @@ function railway(b){
     for(let s of [-1,1])b.beam(M.iron,px,4.42,z,px+s*(pw*.43),5.7,z,.14);
     b.box(M.lamp,px,5.5,z+2,.16,.1,3.7);pool(b,px,.72,z,pw*1.3,12);bench(b,px+.68,z+4,.68);
    }
-   for(let z=cend-5;z>start;z-=46){
+   for(let z=cend-33;z>start;z-=46){
     for(let k=0;k<(n===16?1:2);k++){
      let num=n+k,offset=k?1.85:-1.85;
      label(b,num===0?'1A':String(num),px+offset,4.23,z,1.82,.97,0,'#ffffff','#1b3653');
@@ -261,7 +306,7 @@ function cab(b,x,z,angle){
  for(const k of [-1,1]){part(M.white,k*.62,.66,2.14,.39,.2,.05);part(M.red,k*.64,.7,-2.14,.35,.17,.05);for(let e of [-1,1])part(M.black,k*.85,.35,e*1.32,.19,.53,.55)}
 }
 const matCab=mat('#e2e0d4',.33,.16);
-export function createStation(scene){
+export function createStation(scene,structure){
  const b=new Batch(),r=new Batch(),roof=new T.Group();scene.add(roof);
  // The near face is physically open; upper slabs leave wells above both stairs.
  b.box(M.earth,0,-6.85,-75,222,2.75,442);b.box(M.iron,0,-8.38,-75,222.5,.35,442.5);b.box(M.trim,0,-8.09,-75,222.3,.09,442.3);
@@ -271,7 +316,7 @@ export function createStation(scene){
  // Ground over the galleries and stairwell openings.
  for(const [x,w] of [[-25,3],[30.4,96.2],[98.6,24.8]])b.box(M.pave,x,-.25,141,w,.62,9.95);
  b.box(M.pave,38,-.25,134,146,.62,4.2);b.box(M.pave,38,-.25,145,146,.62,2);
- galleria(b);railway(b);stationHall(b,r);basilica(b);
+ galleria(b);railway(b);stationHall(b,r,!!structure);basilica(b);
  // Piazza island, aprons, pedestrian crossings and perimeter kerbs.
  b.box(M.pave,9,.09,94,141,.2,9);
  b.box(M.pave,8,.08,111.7,101,.17,16.3);b.box(M.grass,8,.23,111.7,99,.23,14.5);
@@ -314,5 +359,6 @@ export function createStation(scene){
  for(let z=12;z<52;z+=7){b.box(M.iron,-96.9,1.8,z,.14,3.15,.16);b.box(M.darkGlass,-97,1.42,z+2,.1,2.42,3.9);b.box(M.steel,-96.1,3.38,z+2,2.8,.17,6.8)}
  label(b,'ALAMANNI • STAZIONE',-96.7,2.6,49.5,2.2,.42);
  for(let z=-265;z<113;z+=31)lamp(b,-90.5,z,6.4);
+ if(structure)addStationStructure(scene,roof,structure);
  r.finish(roof);b.finish(scene);return {roof};
 }

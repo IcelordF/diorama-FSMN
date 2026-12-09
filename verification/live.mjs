@@ -60,3 +60,14 @@ const italoExample={itinerary:{id:'I',d:{base:0},idx:{names:{A:'Torino',SMN:'Fir
 assert.deepEqual(trainStops(italoExample).rows.map(s=>s.name),['Torino','Firenze SMN','Napoli']);
 assert.equal(trainStops(italoExample).rows[1].arrival.expected,70);
 console.log('Verified SIRI assignments, stopped vehicles and complete multi-provider itineraries.');
+
+const {trackLiveDepartures}=await import('../src/live.js');
+const stoppedActor=liveActors([enriched],now,fleet,stopZ,rear)[0];
+const departedCall={...enriched,stopped:null,passed:now,departure:{...enriched.departure,actual:now-80,estimate:now-80}};
+const callsById=new Map([[enriched.id,departedCall]]),departures=new Map();
+const first=trackLiveDepartures(callsById,[],[stoppedActor],departures,now,rear)[0];
+assert.equal(first.state,'departure');assert.equal(first.z,stoppedActor.z);
+const moving=trackLiveDepartures(callsById,[],[first],departures,now+34,rear)[0];
+assert.ok(moving.z<first.z&&moving.z>rear);assert.equal(moving.doors,0);assert.equal(moving.reverse,true);
+assert.deepEqual(trackLiveDepartures(callsById,[stoppedActor],[moving],departures,now+67,rear),[]);
+console.log('Verified a late live departure leaves progressively and does not respawn.');

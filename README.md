@@ -24,6 +24,11 @@ Un workflow giornaliero rigenera l’indice di Firenze sul ramo `station-data`; 
 
 ## Explore
 
+**WASD** sposta la camera in orizzontale. Le **frecce** cambiano la direzione dello sguardo e **Page Up / Page Down** alzano o abbassano la quota. Per riprendere la visita automatica premi **Tour**. **Biglietteria** apre la vista dei portali del Salone Biglietti.
+
+Nel tabellone live, selezionando una corsa ferma al binario, la camera si avvicina al convoglio mentre si apre la scheda. Puoi riaprirla cliccando sul treno in 3D. Una partenza effettiva o un aggiornamento della posizione oltre Firenze fa ripartire il convoglio dall’ultimo punto visualizzato. Se c’è soltanto una previsione, il movimento segue l’orario stimato quando il feed non mostra più il treno in sosta. I display di testata riportano le partenze per binario. I numeri delle carrozze seguono la formazione del modello nel diorama.
+
+
 | Control | Action |
 | --- | --- |
 | Drag or use one finger | Orbit |

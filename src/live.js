@@ -63,6 +63,15 @@ export function stoppedVehicles(feed,previous,now){
  }
  return result;
 }
+function vehicleProgress(feed){
+ const progress=new Map(),header=Number(feed?.header?.timestamp);
+ for(const {vehicle} of feed?.entity??[]){
+  const trip=vehicle?.trip,id=trip?.tripId??trip?.trip_id,day=trip?.startDate??trip?.start_date;
+  const sequence=Number(vehicle?.currentStopSequence??vehicle?.current_stop_sequence);
+  if(id&&day&&Number.isInteger(sequence))progress.set(id+'/'+day,{sequence,stamp:Number(vehicle.timestamp??header)});
+ }
+ return progress;
+}
 export function compileBoard(index,feeds,now){
  const calls=[],days=serviceDays(now),conditions=[];
  for(const op of operators){
@@ -84,6 +93,8 @@ export function compileBoard(index,feeds,now){
   }
   function add(row,d,upd,extra=false){
    const [id,,number,cat,from,to,at,dt,scheduledTrack]=row,stop=upd?.stop;
+   const progress=feeds.progress?.[op]?.get(id+'/'+d.date);
+   const passed=progress&&progress.sequence>row[9]&&fresh(progress.stamp,now)?progress.stamp:null;
    const cancelled=rel(upd?.u.trip)==='CANCELED'||rel(stop)==='SKIPPED';
    const platformId=stop?.stopTimeProperties?.assignedStopId??stop?.stop_time_properties?.assigned_stop_id??stop?.stopId??stop?.stop_id;
    const callKey=[id,d.date,row[9]].join('/');
@@ -92,7 +103,7 @@ export function compileBoard(index,feeds,now){
    const assigned=idx.platforms[platformId]||idx.platforms[stopped?.stop]||'';
    const siri=op==='trenitalia'&&fresh(feeds.platforms?.stamp,now)?feeds.platforms.byCall.get(callKey):null;
    const observed=siri&&fresh(siri.stamp??feeds.platforms.stamp,now)?siri:null;
-   const call={id:op+'/'+id+'/'+d.date,op,number,cat,from,to,type:families[cat],cancelled,stopped};
+   const call={id:op+'/'+id+'/'+d.date,op,number,cat,from,to,type:families[cat],cancelled,stopped,passed};
    for(const [kind,t] of [['arrival',at],['departure',dt]]){
     if(t==null)continue;
     const event=rel(stop)==='NO_DATA'?null:stop?.[kind],plan=extra?null:d.base+t;
@@ -197,7 +208,10 @@ export class LiveBoard{
    this.feeds.positions??={};
    operators.forEach((op,i)=>{
     const update=results[2+operators.length+i];
-    if(update.status==='fulfilled')this.feeds.positions[op]=stoppedVehicles(update.value,this.feeds.positions[op],Date.now()/1000);
+    if(update.status==='fulfilled'){
+     this.feeds.positions[op]=stoppedVehicles(update.value,this.feeds.positions[op],Date.now()/1000);
+     this.feeds.progress??={};this.feeds.progress[op]=vehicleProgress(update.value);
+    }
    });
    this.revision++;
   }finally{clearTimeout(timeout);if(session===this.session){this.busy=false;this.next=Date.now()+60000}}
@@ -212,15 +226,15 @@ export function liveActors(calls,now,fleet,stopZ,rear){
   if(!c.rtTrack||c.cancelled||!c.type)continue;
   const n=c.rtTrack==='1A'?0:Number(c.rtTrack);
   if(!Number.isInteger(n)||n<0||n>18)continue;
-  const arr=c.arrival?.estimate,dep=c.departure?.estimate;
-  const stopped=c.stopped&&fresh(c.stopped.stamp,now);
+  const arr=c.arrival?.estimate,dep=c.departure?.actual??(c.departure&&c.passed)??c.departure?.estimate;
+  const stopped=c.stopped&&fresh(c.stopped.stamp,now)&&!c.departure?.actual&&!c.passed;
   if(!arr&&!dep&&!stopped)continue;
   const start=stopped?Math.min(arr??Infinity,c.stopped.since):arr??dep-100;
   const plannedExit=c.departure?.plan;
   const end=stopped?Math.max(now+10,dep??plannedExit??start+95):dep??arr+95;
-  if(end<start||end-start>7200||now<start-65||now>end+65)continue;
+  if(end<start||end-start>7200||now<start-65||now>end+(c.departure?65:0))continue;
   const def=fleet.find(f=>f.type===c.type);
-  const state=now<start?'arrival':now>end?'departure':'dwell';
+  const state=now<start?'arrival':now>end&&c.departure?'departure':'dwell';
   const elapsed=state==='arrival'?now-start+65:state==='departure'?now-end:now-start,dwell=end-start;
   const actor={...def,id:c.id,track:n,state,elapsed,dwell,code:c.cat+' '+c.number,to:c.to,reverse:now>(start+end)/2};
   const stop=stopZ(actor),outside=rear-12,t=Math.min(1,Math.max(0,elapsed/65));
@@ -230,4 +244,34 @@ export function liveActors(calls,now,fleet,stopZ,rear){
   if(!selected.has(n)||priority<selected.get(n).priority)selected.set(n,{actor,priority});
  }
  return [...selected.values()].map(item=>item.actor);
+}
+
+// A late update starts the exit from the last rendered position. Once the exit
+// begins, subsequent timetable revisions cannot respawn the same service.
+export function trackLiveDepartures(callsById,next,previous,departures,now,rear){
+ for(const [id,exit] of departures){
+  if(!callsById.has(id)&&now>exit.start+180)departures.delete(id);
+ }
+ const nextById=new Map(next.map(actor=>[actor.id,actor]));
+ for(const prior of previous){
+  if(prior.state!=='dwell'||departures.has(prior.id))continue;
+  const call=callsById.get(prior.id),candidate=nextById.get(prior.id),departure=call?.departure;
+  if(!departure||call.cancelled)continue;
+  const reported=departure.actual??call.passed;
+  const expected=departure.estimate;
+  if(candidate?.state==='departure'||reported&&now>=reported||
+      !call.stopped&&expected&&now>=expected&&now-expected<=300){
+   departures.set(prior.id,{actor:prior,start:now});
+  }
+ }
+ const result=next.filter(actor=>!departures.has(actor.id));
+ for(const [id,exit] of departures){
+  if(callsById.get(id)?.cancelled)continue;
+  const elapsed=now-exit.start;
+  if(elapsed>=66)continue;
+  const t=Math.max(0,(elapsed-2)/64);
+  const z=exit.actor.z+(rear-12-exit.actor.z)*t*t;
+  result.push({...exit.actor,state:'departure',elapsed,z,reverse:true,doors:exit.actor.doors*Math.max(0,1-elapsed/2)});
+ }
+ return result;
 }

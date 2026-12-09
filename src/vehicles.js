@@ -180,9 +180,9 @@ export function createTrain(scene,s){
  const box=new T.Box3(),inverse=new T.Matrix4(),localRay=new T.Ray(),hit=new T.Vector3();
  let service;
  return {marks,lengths:lengthsS,pick(raycaster){
-  if(!body.group.visible)return null;
+  if(!service||!body.group.visible)return null;
   const near=frames.some((frame,i)=>{
-   box.min.set(-s.w/2,0,-lengthsS[i]/2);box.max.set(s.w/2,s.h+.3,lengthsS[i]/2);
+   box.min.set(-s.w/2-.2,0,-lengthsS[i]/2-.2);box.max.set(s.w/2+.2,s.h+.45,lengthsS[i]/2+.2);
    return localRay.copy(raycaster.ray).applyMatrix4(inverse.copy(frame).invert()).intersectBox(box,hit)!==null;
   });
   if(!near)return null;
