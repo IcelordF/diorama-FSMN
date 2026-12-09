@@ -19,6 +19,50 @@ const runs=([start,end,week,except],d)=>except[d.date]!==undefined?except[d.date
 const rel=o=>o?.scheduleRelationship??o?.schedule_relationship;
 const baseId=s=>s?.split(':')[0];
 const families={NTV:'italo',FR:'freccia',FA:'argento',REG:'rock',RV:'rock'};
+const platformName=name=>String(name??'').trim().replace(/\s+/g,'').toUpperCase();
+function eventPlatform(info,platforms,gtfs,scheduled){
+ for(const [field,state] of [['ActualQuayRef','actual'],['ExpectedQuayRef','expected']]){
+  const track=platforms[info?.[field]];if(track)return {track,state};
+ }
+ if(gtfs)return {track:gtfs,state:'assigned'};
+ const planned=platforms[info?.AimedQuayRef];if(planned)return {track:planned,state:'planned'};
+ const named=platformName(info?.name);
+ if(/^([1-9]\d?|1A)$/.test(named))return {track:named,state:'published'};
+ return {track:scheduled,state:scheduled?'planned':''};
+}
+const trackIsLive=p=>p&&['actual','expected','assigned'].includes(p.state);
+export function formatPlatform(event){
+ const p=event?.platform;if(!p?.track)return '—';
+ return p.track+({planned:' prog.',expected:' prev.',actual:' eff.'}[p.state]??'');
+}
+function fetchPlatforms(headers,signal){
+ return new Promise((resolve,reject)=>{
+  const worker=new Worker(new URL('./siri-worker.js',import.meta.url),{type:'module'});
+  function finish(callback,value){worker.terminate();signal.removeEventListener('abort',cancel);callback(value)}
+  const cancel=()=>finish(reject,Error('SIRI cancelled'));
+  signal.addEventListener('abort',cancel,{once:true});
+  worker.onerror=event=>finish(reject,Error(event.message));
+  worker.onmessage=({data})=>data.error?finish(reject,Error(data.error)):finish(resolve,data.data);
+  if(signal.aborted)cancel();else worker.postMessage(headers);
+ });
+}
+// A stopped vehicle identifies its call by trip, service day and stop sequence.
+export function stoppedVehicles(feed,previous,now){
+ const header=Number(feed?.header?.timestamp),result=new Map();
+ if(!fresh(header,now))return result;
+ for(const entity of feed.entity??[]){
+  const v=entity.vehicle,trip=v?.trip;
+  if(!trip||(v.currentStatus??v.current_status)!=='STOPPED_AT')continue;
+  const stamp=Number(v.timestamp??header);
+  if(!fresh(stamp,now))continue;
+  const id=trip.tripId??trip.trip_id,date=trip.startDate??trip.start_date,seq=v.currentStopSequence??v.current_stop_sequence;
+  if(!id||!date||seq==null)continue;
+  const key=[id,date,seq].join('/'),prior=previous?.get(key);
+  const since=prior&&fresh(prior.stamp,now)?Math.min(prior.since,stamp):stamp;
+  result.set(key,{stamp,since,stop:v.stopId??v.stop_id});
+ }
+ return result;
+}
 export function compileBoard(index,feeds,now){
  const calls=[],days=serviceDays(now),conditions=[];
  for(const op of operators){
@@ -42,15 +86,41 @@ export function compileBoard(index,feeds,now){
    const [id,,number,cat,from,to,at,dt,scheduledTrack]=row,stop=upd?.stop;
    const cancelled=rel(upd?.u.trip)==='CANCELED'||rel(stop)==='SKIPPED';
    const platformId=stop?.stopTimeProperties?.assignedStopId??stop?.stop_time_properties?.assigned_stop_id??stop?.stopId??stop?.stop_id;
-   const rtTrack=idx.platforms[platformId]||'';
-   const call={id:op+'/'+id+'/'+d.date,op,number,cat,from,to,type:families[cat],cancelled,track:rtTrack||scheduledTrack||'',rtTrack};
+   const callKey=[id,d.date,row[9]].join('/');
+   const position=feeds.positions?.[op]?.get(callKey);
+   const stopped=position&&fresh(position.stamp,now)&&(!position.stop||Object.hasOwn(idx.platforms,position.stop))?position:null;
+   const assigned=idx.platforms[platformId]||idx.platforms[stopped?.stop]||'';
+   const siri=op==='trenitalia'&&fresh(feeds.platforms?.stamp,now)?feeds.platforms.byCall.get(callKey):null;
+   const observed=siri&&fresh(siri.stamp??feeds.platforms.stamp,now)?siri:null;
+   const call={id:op+'/'+id+'/'+d.date,op,number,cat,from,to,type:families[cat],cancelled,stopped};
    for(const [kind,t] of [['arrival',at],['departure',dt]]){
     if(t==null)continue;
     const event=rel(stop)==='NO_DATA'?null:stop?.[kind],plan=extra?null:d.base+t;
-    const estimate=Number(event?.time)||((event?.delay!=null&&plan!==null)?plan+Number(event.delay):null);
-    const delay=event?.delay!=null?Number(event.delay):estimate&&plan!==null?estimate-plan:null;
-    call[kind]={plan,estimate,delay,when:estimate??plan};
+    const info=observed?.[kind],platform=eventPlatform(info,idx.platforms,assigned,scheduledTrack);
+    const gtfsEstimate=Number(event?.time)||((event?.delay!=null&&plan!==null)?plan+Number(event.delay):null);
+    const estimate=info?.actual??gtfsEstimate??info?.expected??null;
+    const delay=estimate&&plan!==null?estimate-plan:event?.delay!=null?Number(event.delay):null;
+    call[kind]={plan,estimate,delay,when:estimate??plan,actual:info?.actual??null,platform};
    }
+   const route=observed?feeds.platforms.routes?.get(id+'/'+d.date):null;
+   call.itinerary={idx,id,d,updates:upd?.all??[],route};
+   const operational=[call.arrival?.platform,call.departure?.platform].filter(trackIsLive);
+   const tracks=new Set(operational.map(p=>p.track));
+   // Keep a confirmed arrival on its recorded platform during the dwell, even
+   // when the predicted departure platform still differs.
+   call.rtTrack=tracks.size===1?operational[0].track:'';
+   if(tracks.size>1){
+    const arrived=call.arrival?.platform,leaves=call.departure?.platform;
+    if(stopped?.stop&&idx.platforms[stopped.stop])call.rtTrack=idx.platforms[stopped.stop];
+    else if(leaves?.state==='actual')call.rtTrack=leaves.track;
+    else if(arrived?.state==='actual'&&now<call.departure.when)call.rtTrack=arrived.track;
+    else if(now<call.arrival.when)call.rtTrack=arrived.track;
+   }
+   if(!tracks.size&&stopped){
+    const named=new Set([call.arrival?.platform,call.departure?.platform].filter(p=>p?.state==='published').map(p=>p.track));
+    if(named.size===1)call.rtTrack=[...named][0];
+   }
+   call.track=call.departure?.platform.track||call.arrival?.platform.track||'';
    if(['arrival','departure'].some(k=>call[k]&&call[k].when>=now-7200&&call[k].when<=now+86400))calls.push(call);
   }
   for(const row of idx.calls)for(const d of days){
@@ -79,7 +149,7 @@ export function compileBoard(index,feeds,now){
    const dest=fullTrip?.[5]??null;
    const at=u.stop.arrival?.time&&seq!==1?0:null;
    const dt=u.stop.departure?.time&&(fullTrip?fullTrip[7]!=null:u.stop!==u.all.at(-1))?0:null;
-   add([u.id,'',number,cat,origin||'Origine da comunicare',dest||'Destinazione da comunicare',at,dt,''],d,u,true);
+   add([u.id,'',number,cat,origin||'Origine da comunicare',dest||'Destinazione da comunicare',at,dt,'',seq],d,u,true);
   }
  }
  // The static provider can publish several operational variants for one public
@@ -111,11 +181,24 @@ export class LiveBoard{
   try{
    const get=async(url,init)=>{const r=await fetch(url,{...init,signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status);return r.json()};
    const bundled=new URL('../public/data/smn.json',import.meta.url);
-   const getIndex=()=>get('https://raw.githubusercontent.com/IcelordF/diorama-FSMN/station-data/smn.json',{cache:'no-cache'}).catch(()=>get(bundled));
-   const results=await Promise.allSettled([(this.index&&Date.now()<this.indexExpiry)?this.index:getIndex(),...operators.map(op=>get('https://proxy.busone.app/'+op+'/gtfs-rt/trip-updates.json',{headers,cache:'no-store'}))]);
+   const getIndex=async()=>{
+    try{
+     const index=await get('https://raw.githubusercontent.com/IcelordF/diorama-FSMN/station-data/smn.json',{cache:'no-cache'});
+     if(operators.every(op=>index[op]?.itineraries))return index;
+    }catch{ /* The local distribution includes the complete station index. */ }
+    return get(bundled);
+   };
+   const results=await Promise.allSettled([(this.index&&Date.now()<this.indexExpiry)?this.index:getIndex(),...operators.map(op=>get('https://proxy.busone.app/'+op+'/gtfs-rt/trip-updates.json',{headers,cache:'no-store'})),fetchPlatforms(headers,controller.signal),...operators.map(op=>get('https://proxy.busone.app/'+op+'/gtfs-rt/vehicle-positions.json',{headers,cache:'no-store'}))]);
    if(session!==this.session)return;
    if(results[0].status==='fulfilled'&&this.index!==results[0].value){this.index=results[0].value;this.indexExpiry=Date.now()+3600000}
    operators.forEach((op,i)=>{const r=results[i+1];this.online[op]=r.status==='fulfilled';if(this.online[op])this.feeds[op]=r.value});
+   const platforms=results[1+operators.length];this.online.platforms=platforms.status==='fulfilled';
+   if(this.online.platforms)this.feeds.platforms=platforms.value;
+   this.feeds.positions??={};
+   operators.forEach((op,i)=>{
+    const update=results[2+operators.length+i];
+    if(update.status==='fulfilled')this.feeds.positions[op]=stoppedVehicles(update.value,this.feeds.positions[op],Date.now()/1000);
+   });
    this.revision++;
   }finally{clearTimeout(timeout);if(session===this.session){this.busy=false;this.next=Date.now()+60000}}
  }
@@ -130,8 +213,11 @@ export function liveActors(calls,now,fleet,stopZ,rear){
   const n=c.rtTrack==='1A'?0:Number(c.rtTrack);
   if(!Number.isInteger(n)||n<0||n>18)continue;
   const arr=c.arrival?.estimate,dep=c.departure?.estimate;
-  if(!arr&&!dep)continue;
-  const start=arr??dep-100,end=dep??arr+95;
+  const stopped=c.stopped&&fresh(c.stopped.stamp,now);
+  if(!arr&&!dep&&!stopped)continue;
+  const start=stopped?Math.min(arr??Infinity,c.stopped.since):arr??dep-100;
+  const plannedExit=c.departure?.plan;
+  const end=stopped?Math.max(now+10,dep??plannedExit??start+95):dep??arr+95;
   if(end<start||end-start>7200||now<start-65||now>end+65)continue;
   const def=fleet.find(f=>f.type===c.type);
   const state=now<start?'arrival':now>end?'departure':'dwell';
@@ -140,7 +226,7 @@ export function liveActors(calls,now,fleet,stopZ,rear){
   const stop=stopZ(actor),outside=rear-12,t=Math.min(1,Math.max(0,elapsed/65));
   actor.z=state==='arrival'?stop+(outside-stop)*(1-t)**2:state==='departure'?stop+(outside-stop)*t*t:stop;
   actor.doors=state==='dwell'?Math.max(0,Math.min(1,(elapsed-2)/2,(dwell-8-elapsed)/2)):0;
-  const priority=state==='dwell'?0:Math.min(Math.abs(now-start),Math.abs(now-end))+1;
+  const priority=stopped?-10000+Math.min(9900,Math.abs((dep??plannedExit??start)-now)):state==='dwell'?0:Math.min(Math.abs(now-start),Math.abs(now-end))+1;
   if(!selected.has(n)||priority<selected.get(n).priority)selected.set(n,{actor,priority});
  }
  return [...selected.values()].map(item=>item.actor);

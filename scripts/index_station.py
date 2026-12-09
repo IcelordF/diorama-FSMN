@@ -49,8 +49,17 @@ def index(archive, station):
     for r in records('calendar_dates'):
         if r['service_id'] in needed:
             calendars[r['service_id']][3][r['date']] = int(r['exception_type'])
+    itineraries = {}
+    for r in records('stop_times'):
+        trip = r['trip_id']
+        if trip in calls:
+            itineraries.setdefault(trip, []).append([
+                int(r['stop_sequence']), r['stop_id'], seconds(r['arrival_time']) if r['arrival_time'] else None,
+                seconds(r['departure_time']) if r['departure_time'] else None])
+    for route in itineraries.values():
+        route.sort()
     names = {k:r["stop_name"] for k,r in stops.items() if not r["platform_code"]}
-    return dict(platforms=platforms, calendars=calendars, calls=rows, names=names, routes=routes)
+    return dict(platforms=platforms, calendars=calendars, calls=rows, names=names, routes=routes, itineraries=itineraries)
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
@@ -61,7 +70,7 @@ if __name__ == '__main__':
         if args.cached_prefix:
             source = args.cached_prefix + provider + '_gtfs.zip'
         else:
-            req = Request(f'https://proxy.busone.app/{provider}/gtfs.zip', headers={'X-BusOne-Use':'personal','X-BusOne-Client':CONTACT})
+            req = Request(f'https://proxy.busone.app/{provider}/gtfs.zip', headers={'X-BusOne-Use':'personal','X-BusOne-Client':CONTACT,'User-Agent':'StationAtlas/1.0 (+https://icelordf.github.io/diorama-FSMN/)'})
             with urlopen(req, timeout=90) as response:
                 source = io.BytesIO(response.read())
         with ZipFile(source) as archive:

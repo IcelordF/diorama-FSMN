@@ -38,3 +38,25 @@ for(const f of fleet)for(const alight of [true,false]){
  assert.ok(seen);
 }
 console.log('Live/stale feeds, platform assignment, cancellation, termini, gait and platform-side transfers passed.');
+
+const {readPlatforms}=await import('../src/siri.js');
+const {stoppedVehicles}=await import('../src/live.js');
+const {trainStops}=await import('../src/itinerary.js');
+const stamp=new Date(now*1000).toISOString();
+const platforms=readPlatforms(`<Siri><EstimatedTimetableDelivery><ResponseTimestamp>${stamp}</ResponseTimestamp>
+<EstimatedVehicleJourney><RecordedAtTime>${stamp}</RecordedAtTime><FramedVehicleJourneyRef><DataFrameRef>20261209</DataFrameRef><DatedVehicleJourneyRef>B</DatedVehicleJourneyRef></FramedVehicleJourneyRef><IsCompleteStopSequence>true</IsCompleteStopSequence><EstimatedCalls>
+<EstimatedCall><StopPointRef>06421</StopPointRef><StopPointName>Firenze SMN</StopPointName><Order>1</Order><DepartureStopAssignment><AimedQuayRef>p18</AimedQuayRef><ExpectedQuayRef>p16</ExpectedQuayRef></DepartureStopAssignment></EstimatedCall>
+<EstimatedCall><StopPointRef>roma</StopPointRef><StopPointName>Roma</StopPointName><Order>2</Order></EstimatedCall>
+</EstimatedCalls></EstimatedVehicleJourney></EstimatedTimetableDelivery></Siri>`);
+const vp={header:{timestamp:now},entity:[{vehicle:{currentStatus:'STOPPED_AT',trip:{tripId:'B',startDate:'20261209'},currentStopSequence:1,timestamp:now}}]};
+const data={platforms,positions:{trenitalia:stoppedVehicles(vp,null,now)}};
+const enriched=compileBoard(idx,data,now).calls.find(c=>c.id.endsWith('B/20261209'));
+assert.equal(enriched.departure.platform.state,'expected');assert.equal(enriched.rtTrack,'16');
+assert.equal(liveActors([enriched],now,fleet,stopZ,rear)[0].state,'dwell');
+assert.deepEqual(trainStops(enriched).rows.map(s=>s.name),['Firenze SMN','Roma']);assert.ok(trainStops(enriched).complete);
+const expired=compileBoard(idx,data,now+360).calls.find(c=>c.id.endsWith('B/20261209'));
+assert.equal(expired.rtTrack,'');assert.equal(expired.stopped,null);
+const italoExample={itinerary:{id:'I',d:{base:0},idx:{names:{A:'Torino',SMN:'Firenze SMN',N:'Napoli'},platforms:{SMN:''},itineraries:{I:[[1,'A',0,0],[2,'SMN',60,90],[3,'N',200,200]]}},updates:[{stop_sequence:2,stop_id:'SMN',arrival:{time:70,delay:10}}]}};
+assert.deepEqual(trainStops(italoExample).rows.map(s=>s.name),['Torino','Firenze SMN','Napoli']);
+assert.equal(trainStops(italoExample).rows[1].arrival.expected,70);
+console.log('Verified SIRI assignments, stopped vehicles and complete multi-provider itineraries.');

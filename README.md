@@ -18,6 +18,8 @@ Open [the viewer](http://localhost:5173/) in a WebGL 2 browser with hardware acc
 
 Il browser consulta BusOne ogni minuto con uso personale e contatto pubblico del progetto. I dati più vecchi di cinque minuti perdono lo stato live. Il programma statico resta leggibile. I convogli visibili in modalità live richiedono un aggiornamento valido, un binario operativo e un modello della famiglia corrispondente. Avvicinamento, sosta, imbarco e composizione sono rappresentativi. Il tipo commerciale FR, ad esempio, può essere rappresentato da un Frecciarossa 1000. **Simulata** riprende la dimostrazione anche senza rete.
 
+Un clic o un tocco sul convoglio live, oppure sulla sua riga nel tabellone, apre la scheda delle fermate. Firenze SMN è evidenziata. Arrivi e partenze sono espressi nell’ora locale italiana, con indicazione degli orari previsti ed effettivi disponibili. **Segui in 3D** porta la camera al convoglio. Il tabellone distingue binari programmati, previsti ed effettivi, anche quando il binario di arrivo differisce da quello di partenza. Per Trenitalia la fonte aggiuntiva è il SIRI-ET di BusOne. Un aggiornamento VehiclePositions con stato STOPPED_AT può mostrare un convoglio già in sosta prima della partenza.
+
 Un workflow giornaliero rigenera l’indice di Firenze sul ramo `station-data`; il sito lo legge direttamente e dispone anche di una copia inclusa. Per aggiornare manualmente quella copia eseguire `python3 scripts/index_station.py`. Crediti, fonti originali e condizioni del servizio sono in [SOURCES.md](SOURCES.md). La licenza MIT si applica al codice originale del progetto. Per dati e materiali di terzi valgono le rispettive condizioni.
 
 ## Explore

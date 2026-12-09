@@ -3,7 +3,8 @@ import {OrbitControls} from '../public/vendor/OrbitControls.js';
 import {createStation} from './station.js';
 import {Traffic,fleet,railX,pathX,side,clamp,status,displayTime,rear,ease,stopZ} from './traffic.js';
 import {createTrain,createTram,lightCabins} from './vehicles.js';
-import {LiveBoard,compileBoard,liveActors,localClock,displayed,eventStatus} from './live.js';
+import {LiveBoard,compileBoard,liveActors,localClock,displayed,eventStatus,formatPlatform} from './live.js';
+import {renderTrainCard} from './itinerary.js';
 import {livePanel} from './live-panel.js';
 import {passengers} from './life.js';
 const $=q=>document.querySelector(q);
@@ -18,7 +19,9 @@ const env=await environment(renderer);scene.environment=env.texture;
 const hemi=new T.HemisphereLight('#d9e8fc','#938375',1.18);scene.add(hemi);
 const sun=new T.DirectionalLight('#ffd29c',3);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-215,right:215,top:232,bottom:-232,near:1,far:720});sun.shadow.normalBias=.1;sun.shadow.bias=-.00015;sun.target.position.set(0,0,-59);scene.add(sun,sun.target);
 const soft=new T.DirectionalLight('#c2d1e5',.6);soft.position.set(80,100,-120);scene.add(soft);
-const station=createStation(scene),sim=new Traffic(),trains=sim.trains.map(s=>createTrain(scene,s)),tram=createTram(scene),crowd=passengers(scene,sim);
+const beforeStation=new Set(scene.children),station=createStation(scene);
+const architecture=scene.children.filter(m=>!beforeStation.has(m));
+const sim=new Traffic(),trains=sim.trains.map(s=>createTrain(scene,s)),tram=createTram(scene),crowd=passengers(scene,sim);
 const feed=new LiveBoard(),extraModels=new Map();
 let liveMode=false,boardKind='departure',liveData={calls:[],conditions:[]},actors=[],catalogKey='',actorByType=new Map();
 const hideModel=(model,template)=>model.update({...template,state:'away',z:rear-14,doors:0,reverse:false});
@@ -148,21 +151,48 @@ function lighting(){
  const phase=altitude>.42?'Daylight':altitude>-.09?'Golden hour':altitude>-.5?'Blue hour':'Night';
  $('#skyText').textContent=phase;$('#sky i').dataset.icon=phase==='Night'?'moon':'sun';drawIcons($('#sky'));$('#sky').title='Change lighting · '+phase
 }
-let boardKey='',drawerKey='';
+let boardKey='',drawerKey='',cardId=null;
+function openCard(id){cardId=id;panel('card');$('#drawer').scrollTop=0;$('#close').focus({preventScroll:true})}
+function paintCard(){
+ const actor=liveMode?actors.find(s=>s.id===cardId):sim.trains.find(s=>s.type===cardId);
+ const call=liveMode?liveData.calls.find(c=>c.id===cardId):null;
+ if(!call&&!actor){panel('board');return}
+ const key=[cardId,catalogKey,actor?.id,actor?.code,call?.rtTrack].join('|');
+ if(drawerKey!==key){drawerKey=key;renderTrainCard($('#drawerBody'),call,actor)}
+}
+const raycaster=new T.Raycaster();
+function pickTrain(event){
+ const rect=view.getBoundingClientRect();
+ raycaster.far=Infinity;raycaster.setFromCamera(new T.Vector2((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2),camera);
+ const hits=[...trains,...Array.from(extraModels.values(),v=>v.model)].map(m=>m.pick(raycaster)).filter(Boolean).sort((a,b)=>a.distance-b.distance);
+ if(!hits.length)return;
+ raycaster.far=hits[0].distance-.02;
+ const opaque=[];
+ for(const node of architecture)node.traverseVisible(obj=>{if(obj.isMesh&&!obj.material.transparent)opaque.push(obj)});
+ if(raycaster.intersectObjects(opaque,false).length)return;
+ const s=hits[0].service;openCard(liveMode?s.id:s.type);
+}
+let press=null;
+view.addEventListener('pointerdown',e=>{press=e.isPrimary&&e.button===0?{id:e.pointerId,x:e.clientX,y:e.clientY}:null});
+view.addEventListener('pointermove',e=>{if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>5)press=null});
+view.addEventListener('pointercancel',()=>{press=null});
+view.addEventListener('pointerup',e=>{const tap=press&&press.id===e.pointerId;press=null;if(tap)pickTrain(e)});
+
 function refreshBoard(){
  const now=Date.now()/1000,list=[...sim.trains].sort((a,b)=>a.scheduled-b.scheduled),current=liveMode?localClock(now):displayTime(sim.time);
- const rows=liveMode?displayed(liveData.calls,boardKind,now).map(c=>({time:localClock(c[boardKind].plan??c[boardKind].when),code:c.cat+' '+c.number,to:boardKind==='arrival'?c.from:c.to,track:c.track||'—',status:eventStatus(c,c[boardKind])})):
+ const rows=liveMode?displayed(liveData.calls,boardKind,now).map(c=>({time:localClock(c[boardKind].plan??c[boardKind].when),code:c.cat+' '+c.number,to:boardKind==='arrival'?c.from:c.to,track:formatPlatform(c[boardKind]),status:eventStatus(c,c[boardKind])})):
  list.map(s=>({time:displayTime(s.scheduled),code:s.code,to:s.to,track:s.track,status:status(s)}));
  const arrivals=liveMode&&boardKind==='arrival';
  const key=JSON.stringify([liveMode,arrivals,current,rows.slice(0,4)]);
  if(key!==boardKey){
   boardKey=key;const g=boardCtx;g.fillStyle='#182122';g.fillRect(0,0,1024,384);g.fillStyle='#e7e8d8';g.font='600 40px Arial';g.fillText(arrivals?'ARRIVI   /   Arrivals':'PARTENZE   /   Departures',27,51);g.font='27px monospace';g.fillStyle='#d5af63';g.fillText(current,902,47);
   g.font='20px monospace';g.fillText('ORA      TRENO        '+(arrivals?'PROVENIENZA':'DESTINAZIONE')+'                 BIN.',27,99);
-  rows.slice(0,4).forEach((r,i)=>{const y=144+i*63;g.fillStyle='#dbb776';g.font='bold 29px monospace';g.fillText(r.time,27,y);g.fillText(r.code,164,y,210);g.fillText(r.to,398,y,490);g.fillText(String(r.track),933,y);g.font='17px monospace';g.fillStyle='#b8c2ad';g.fillText(r.status.toUpperCase(),398,y+21)});boardTexture.needsUpdate=true;
+  rows.slice(0,4).forEach((r,i)=>{const y=144+i*63;g.fillStyle='#dbb776';g.font='bold 29px monospace';g.fillText(r.time,27,y);g.fillText(r.code,164,y,210);g.fillText(r.to,398,y,490);g.fillText(String(r.track),915,y,98);g.font='17px monospace';g.fillStyle='#b8c2ad';g.fillText(r.status.toUpperCase(),398,y+21)});boardTexture.needsUpdate=true;
  }
  if(clockKey!==current){clockKey=current;const [hh,mm]=current.split(':');clockPaint.fillStyle='#313936';clockPaint.fillRect(0,0,96,160);
   clockPaint.font='bold 64px Georgia';clockPaint.textAlign='center';clockPaint.fillStyle='#e7e6d6';clockPaint.fillText(hh,48,69);clockPaint.fillText(mm,48,143);clockMap.needsUpdate=true}
  $('#time').textContent=current;
+ if(drawer==='card'){paintCard();return}
  if(drawer!=='board')return;
  const panelKey=liveMode?key+catalogKey+actors.map(a=>a.id).join():key;
  if(drawerKey===panelKey)return;drawerKey=panelKey;
@@ -172,9 +202,10 @@ function refreshBoard(){
 
 }
 function panel(which){
- drawer=which;drawerKey='';$('#drawer').hidden=!which;
+ drawer=which;drawerKey='';$('#drawer').classList.toggle('trainCard',which==='card');$('#drawer').hidden=!which;
  for(let b of document.querySelectorAll('[data-drawer]'))b.setAttribute('aria-expanded',String(which===b.dataset.drawer));
  if(!which)return;$('#drawerKicker').textContent=which==='board'?'FIRENZE S.M.N.':'ARCHITECTURE & ROLLING STOCK';
+ if(which==='card'){$('#drawerKicker').textContent=liveMode?'STAZIONE LIVE':'SIMULAZIONE';paintCard();return}
  if(which==='board')refreshBoard();else $('#drawerBody').innerHTML='<h2>Field notes</h2><p>The Gruppo Toscano’s 1935 terminus faces the apse of Santa Maria Novella. Seven strips of glass carry light across the ticket hall and down its stepped façade.</p><dl><dt>At platform level</dt><dd>A marble cross-concourse links tracks 5–16. East of track 16, the walkway continues to the staggered buffers of tracks 17 and 18. The western wing serves 1A–4, with buffers set back at two different distances.</dd><dt>Below the piazza</dt><dd>The section follows the shopping passage toward the exits for the basilica, Piazza dell’Unità and Via de’ Panzani.</dd><dt>On the rails</dt><dd>Eight-car Frecciarossa 1000, nine-car Frecciargento ETR 485, five-car Regionale Rock and eleven-car Italo AGV 575. The services follow a fictional timetable.</dd></dl><p><a href="./SOURCES.md" target="_blank" rel="noopener">Reference register & credits ↗</a></p>';
 }
 function setMode(enabled){
@@ -189,8 +220,13 @@ function setMode(enabled){
 $('#modeLive').onclick=()=>setMode(true);$('#modeSim').onclick=()=>setMode(false);
 $('#drawerBody').addEventListener('click',e=>{
  const tab=e.target.closest('[data-kind]');if(tab){boardKind=tab.dataset.kind;refreshBoard();return}
- const row=e.target.closest('[data-train],[data-actor]');if(!row)return;
- selectedTrain=liveMode?actors.find(s=>s.id===row.dataset.actor):sim.trains.find(s=>s.type===row.dataset.train);
+ const action=e.target.closest('[data-action]')?.dataset.action;
+ if(action==='board'){panel('board');return}
+ const boardRow=e.target.closest('[data-call]');if(boardRow){openCard(boardRow.dataset.call);return}
+ const row=e.target.closest('[data-train]');
+ if(action!=='follow'&&!row)return;
+ selectedTrain=liveMode?actors.find(s=>s.id===cardId):sim.trains.find(s=>s.type===(row?.dataset.train??cardId));
+ if(!selectedTrain)return;
  following=true;panel(null);go('platform');tourAge=44;manualUntil=performance.now()+9000
 });
 document.querySelectorAll('[data-drawer]').forEach(b=>b.onclick=()=>panel(drawer===b.dataset.drawer?null:b.dataset.drawer));$('#close').onclick=()=>panel(null);

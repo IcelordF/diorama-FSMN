@@ -177,7 +177,20 @@ export function createTrain(scene,s){
   }
  }
  const body=compileParts(parts);scene.add(body.group);const ob=new T.Object3D();let last='';
- return {marks,lengths:lengthsS,update(s){
+ const box=new T.Box3(),inverse=new T.Matrix4(),localRay=new T.Ray(),hit=new T.Vector3();
+ let service;
+ return {marks,lengths:lengthsS,pick(raycaster){
+  if(!body.group.visible)return null;
+  const near=frames.some((frame,i)=>{
+   box.min.set(-s.w/2,0,-lengthsS[i]/2);box.max.set(s.w/2,s.h+.3,lengthsS[i]/2);
+   return localRay.copy(raycaster.ray).applyMatrix4(inverse.copy(frame).invert()).intersectBox(box,hit)!==null;
+  });
+  if(!near)return null;
+  for(const mesh of body.group.children)mesh.computeBoundingSphere();
+  const surface=raycaster.intersectObjects(body.group.children,false).find(h=>h.point.z>=rear);
+  return surface?{service,distance:surface.distance}:null;
+ },update(s){
+  service=s;
   const key=[s.track,s.z,s.doors,s.reverse,s.state].join('/');if(key===last)return;last=key;
   for(let i=0;i<frames.length;i++){let z=s.z-marks[i],len=lengthsS[i];
    const xx=(pathX(s.track,z+len/2)+pathX(s.track,z-len/2))/2,angle=Math.atan2(pathX(s.track,z+len/2)-pathX(s.track,z-len/2),len);
