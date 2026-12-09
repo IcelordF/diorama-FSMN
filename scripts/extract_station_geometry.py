@@ -52,6 +52,38 @@ def finish(material, high, flat):
         return 'marble' if flat and not high else 'lightStone'
     return 'stone'
 
+def split_polygon(poly, axis, limit, keep_above):
+    inside, outside = [], []
+    for a, b in zip(poly, poly[1:]+poly[:1]):
+        a_in = (a[axis] >= limit) if keep_above else (a[axis] <= limit)
+        b_in = (b[axis] >= limit) if keep_above else (b[axis] <= limit)
+        (inside if a_in else outside).append(a)
+        if a_in != b_in:
+            t = (limit-a[axis])/(b[axis]-a[axis])
+            cut = tuple(x + t*(y-x) for x,y in zip(a,b))
+            inside.append(cut)
+            outside.append(cut)
+    return inside, outside
+
+def portal_apertures(tri):
+    # Shape three see-through passages in the photo-mapped entrance faces.
+    polygons = [tri]
+    for center in (-9.95,-.8,8.35):
+        result = []
+        for poly in polygons:
+            for axis,limit,above in [(2,88,True),(2,107,False),
+                                     (0,center-2.42,True),(0,center+2.42,False),
+                                     (1,3.44,False)]:
+                if not poly:
+                    break
+                poly, outer = split_polygon(poly,axis,limit,above)
+                if len(outer) >= 3:
+                    result.append(outer)
+        polygons = result
+    for polygon in polygons:
+        for i in range(1,len(polygon)-1):
+            yield (polygon[0],polygon[i],polygon[i+1])
+
 for node in model['nodes']:
     matrix = node['matrix']
     for primitive in model['meshes'][node['mesh']]['primitives']:
@@ -73,7 +105,9 @@ for node in model['nodes']:
             lift = flat and top>4.5 and z>36 and -53<x<76
             tone = finish(material, top>4.5, flat)
             target = geometry[('roof/' if lift else '')+tone]
-            target.extend(round(part,3) for v in tri for part in v)
+            opening = not flat and min(v[2] for v in tri)<107 and max(v[2] for v in tri)>88 and min(ys)<3.44
+            for face in portal_apertures(tri) if opening else (tri,):
+                target.extend(round(part,3) for v in face for part in v)
 
 output = Path(__file__).resolve().parents[1] / 'public/data/station-structure.json'
 output.write_text(json.dumps(geometry, separators=(',',':'))+'\n')
