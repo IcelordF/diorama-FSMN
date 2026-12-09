@@ -1,6 +1,7 @@
 import {T,M,mat,rand,choose} from './model.js';
 import {railX,side,stopZ,clamp} from './traffic.js';
 import {vehicleSegments,firstDoorLocal} from './vehicles.js';
+import {waitingSeats} from './station-interior.js';
 import {aisleWalker,transferPose,legPose} from './pedestrians.js';
 const {PI}=Math;
 export function passengers(scene,traffic){
@@ -14,7 +15,11 @@ export function passengers(scene,traffic){
     speed:rand(.88,1.34),phase:i*(x2-x1)/count+rand(0,2)})
   }
  }
- aisle(20,-47,64,53.0,.62,1);aisle(17,-47,64,56.2,.62,-1);
+ aisle(26,-47,64,53.0,.62,1);aisle(24,-47,64,56.2,.62,-1);
+ aisle(10,-12,11,67.1,.63,1,.28);
+ for(const [i,[x,z,yaw]] of waitingSeats.entries()){
+  if(i%4!==1)add(x,.63,z,'seated',{yaw,scale:rand(.93,1.02)});
+ }
  aisle(9,-22.5,-4,69.2,.62,1);aisle(13,2,70,94.1,.22,-1);aisle(8,-69,-30,92,.22,1);
  aisle(16,-11,75,139.55,-5.43,1,.19);aisle(7,-11,75,140.55,-5.43,-1,.18);
  // Walkers on the exposed eastern platforms keep to either side of the lamp columns.
@@ -50,19 +55,20 @@ export function passengers(scene,traffic){
  const pose=p.mode==='transfer'?(!train||stopZ(train)+p.doorOffset < -203?{x:0,y:0,z:0,yaw:0,visible:false,walking:false,distance:0}:transferPose(p,train)):
   p.mode==='aisle'?aisleWalker(p,time):{...p,visible:true,walking:false,distance:0};
  const {x,y,z,yaw:rot,walking,distance}=pose,scale=pose.visible?p.scale:0;
+ const seated=p.mode==='seated',sink=seated?.34:0;
  const gait=distance/p.scale,leg=walking?.38*Math.sin(2*PI*gait/1.16):0;
  dummy.position.set(x,y,z);dummy.rotation.set(0,rot,0);dummy.scale.setScalar(scale);dummy.updateMatrix();
  function set(name,xx,yy,zz,w,h,d,angle=0){v.set(xx,yy,zz);q.setFromAxisAngle(axis,angle);sc.set(w,h,d);m.compose(v,q,sc).premultiply(dummy.matrix);groups[name].setMatrixAt(i,m)}
- set('head',0,1.58,.013,.235,.265,.213);set('nose',0,1.56,.116,.061,.079,.065);set('neck',0,1.435,0,.12,.17,.13);
- set('hair',0,1.65,-.018,.244,.16+(i%4===0?.12:0),.217);set('torso',0,1.15,0,i%5===0?.48:.418,.63,.286);
- set('pack',0,1.14,-.16,i%7===1?.32:0,.44,.17);
- for(let k=0;k<2;k++){const sign=k*2-1;const f=legPose(gait,k,walking),xx=sign*.087;
+ set('head',0,1.58-sink,.013,.235,.265,.213);set('nose',0,1.56-sink,.116,.061,.079,.065);set('neck',0,1.435-sink,0,.12,.17,.13);
+ set('hair',0,1.65-sink,-.018,.244,.16+(i%4===0?.12:0),.217);set('torso',0,1.15-sink,0,i%5===0?.48:.418,.63,.286);
+ set('pack',0,1.14,-.16,!seated&&i%7===1?.32:0,.44,.17);
+ for(let k=0;k<2;k++){const sign=k*2-1;const f=seated?{hip:.517,kneeY:.44,kneeZ:.395,ankleY:.095,z:.48}:legPose(gait,k,walking),xx=sign*.087;
  const limb=(name,y1,z1,y2,z2,w)=>set(name,xx,(y1+y2)/2,(z1+z2)/2,w,Math.hypot(y2-y1,z2-z1)+.038,w*1.08,-Math.atan2(z2-z1,y1-y2));
  limb('legs'+k,f.hip,0,f.kneeY,f.kneeZ,.173);limb('shin'+k,f.kneeY,f.kneeZ,f.ankleY,f.z,.138);
  set('foot'+k,xx,f.ankleY-.026,f.z+.044,.145,.131,.243);
- set('arm'+k,sign*.208,1.17,-sign*Math.sin(leg)*.20,.136,.43,.144,leg*sign);
- set('hand'+k,sign*.215,.898,-sign*Math.sin(leg)*.43,.09,.16,.098)}
- const luggage=i%3===0?1:0;set('case',.27,.265,-.28,.32*luggage,.48*luggage,.25*luggage,-.15);set('handle',.25,.65,-.19,.026*luggage,.47*luggage,.026*luggage,.32)
+ set('arm'+k,sign*.208,1.17-sink,seated?.09:-sign*Math.sin(leg)*.20,.136,.43,.144,seated?-.48:leg*sign);
+ set('hand'+k,sign*.215,.898-sink,seated?.20:-sign*Math.sin(leg)*.43,.09,.16,.098)}
+ const luggage=!seated&&i%3===0?1:0;set('case',.27,.265,-.28,.32*luggage,.48*luggage,.25*luggage,-.15);set('handle',.25,.65,-.19,.026*luggage,.47*luggage,.026*luggage,.32)
  }
  for(let mesh of Object.values(groups))mesh.instanceMatrix.needsUpdate=true
  };

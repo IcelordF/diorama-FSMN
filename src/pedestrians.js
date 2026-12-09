@@ -41,7 +41,10 @@ export function transferPose(p,s){
  const longPlatform=s.track>=5&&s.track<=16;
  const exitZ=longPlatform?53.8+p.slot*.8:stopZ(s)+1.4;
  const exitX=lane>0?60:-46;
- const route=p.alight?[[inside,doorZ],[outside,doorZ],[lane,doorZ+.6],[lane,exitZ],...(longPlatform?[[exitX,exitZ],[exitX,60+p.slot*.8]]:[])]:
+ const island=s.track-s.track%2;
+ const gateX=railX(island)+(island===4?8.7:island===16?4.4:6.4)+(p.slot-.5)*.8;
+ const walkOut=longPlatform?[[lane,47.9],[gateX,48.5],[gateX,exitZ],[exitX,exitZ],[exitX,60+p.slot*.8]]:[[lane,exitZ]];
+ const route=p.alight?[[inside,doorZ],[outside,doorZ],[lane,doorZ+.6],...walkOut]:
   [[lane,waitingZ],[lane,doorZ],[outside,doorZ],[inside,doorZ]];
  const a=followPath(route,distance);
  if(a.finished)return hidden;

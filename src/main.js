@@ -1,9 +1,11 @@
+import {createPlatformGates} from './station-interior.js';
+import {createConcourseBoards} from './concourse-boards.js';
 import {T,M,Batch,mat,canvas,poolMat,environment} from './model.js';
 import {OrbitControls} from '../public/vendor/OrbitControls.js';
-import {createStation} from './station.js';
+import {createStation,fountainWater} from './station.js';
 import {createPlatformDisplays} from './platform-displays.js';
 import {stationStructure} from './station-structure.js';
-import {Traffic,fleet,railX,pathX,side,clamp,status,displayTime,rear,ease,stopZ} from './traffic.js';
+import {Traffic,fleet,railX,pathX,side,buffer,clamp,status,displayTime,rear,ease,stopZ} from './traffic.js';
 import {createTrain,createTram,lightCabins} from './vehicles.js';
 import {LiveBoard,compileBoard,liveActors,localClock,displayed,eventStatus,formatPlatform,trackLiveDepartures} from './live.js';
 import {renderTrainCard} from './itinerary.js';
@@ -75,17 +77,15 @@ function routeDevices(){
  mesh.position.set((a+c)/2+k*(.715-throwDist/2),.315,z);mesh.rotation.y=Math.atan2(c-a+k*throwDist,8)}
  }}
 }const devices=routeDevices();
-// Same timetable drives the canvas departure board in the head concourse and the HTML panel.
 const platformDisplays=createPlatformDisplays(scene);
-const boardCanvas=document.createElement('canvas');boardCanvas.width=1024;boardCanvas.height=384;const boardCtx=boardCanvas.getContext('2d'),boardTexture=new T.CanvasTexture(boardCanvas);boardTexture.colorSpace=T.SRGBColorSpace;
-const boardM=mat('#ffffff',.54,.02,{map:boardTexture,emissive:'#ffffff',emissiveMap:boardTexture,emissiveIntensity:.7});
-for(let z of [59.22,59.42]){const display=new T.Mesh(new T.PlaneGeometry(7.5,2.4),boardM);display.position.set(-12,5.25,z);if(z<59.3)display.rotation.y=Math.PI;scene.add(display)}
+const concourseBoards=createConcourseBoards(scene);
+const platformGates=createPlatformGates(scene);
+const fountain=fountainWater(scene);
 // The inset station clock displays hours above minutes, as in the façade reference.
 const clockFace=document.createElement('canvas');clockFace.width=96;clockFace.height=160;
 const clockPaint=clockFace.getContext('2d'),clockMap=new T.CanvasTexture(clockFace);clockMap.colorSpace=T.SRGBColorSpace;
 const clockMesh=new T.Mesh(new T.PlaneGeometry(1.38,2.32),mat('#d6d5bd',.64,.06,{map:clockMap,emissive:'#d6cdb9',emissiveMap:clockMap,emissiveIntensity:.23}));
 clockMesh.position.set(1.2,6.65,structure?90.1:88.62);scene.add(clockMesh);let clockKey='';
-const boardSupport=new Batch();boardSupport.box(M.black,-12,5.25,59.32,7.76,2.65,.16);for(let xx of [-14.7,-9.3])boardSupport.box(M.iron,xx,8.25,59.32,.11,2,.12);boardSupport.finish(scene);
 let paused=false,speed=1,lightingOffset=0,lightPhase=0,viewId='overview',tour=true,manualUntil=0,interacting=false,roofCut=false,autoCut=false,tourAge=0,drawer=null;
 const V=(x,y,z)=>new T.Vector3(x,y,z),openingTarget=V(0,2,-47),openVector=V(277,202,391);
 function overview(){
@@ -110,13 +110,17 @@ function shot(name,drift=0){
  if(name==='overview')return overview();
  if(name==='east')return [V(91,26,-100),V(62.5,1.8,-175)];
  if(name==='gallery')return [V(13+drift*4,-1.15,168),V(4,-3.27,139.7)];
+ if(name==='galleryEntry')return [V(-27.9,2.08,96.6),V(-26,-1.65,109)];
+ if(name==='fountain')return [V(-25.55,-3.11,133.0),V(-25.55,-3.97,127.3)];
+ if(name==='escalators')return [V(-24.4,2.62,53.6),V(-19.85,.94,65.7)];
  if(name==='passage')return [V(-10+drift*2,-3.39,141.76),V(14,-3.16,137.95)];
- if(name==='tickets')return [V(-.8,2.8,62.2),V(-.8,4.6,86)];
- if(name==='concourse')return [V(-20+drift*1.7,2.95,76+drift*1.1),V(-7.3,3.38,57.4)];
+ if(name==='tickets')return [V(-2.8,3.3,82.8),V(-.1,5.1,61.2)];
+ if(name==='counters')return [V(-3.8,2.9,75),V(14.8,4.8,73)];
+ if(name==='concourse')return [V(27+drift*2,2.92,55.8),V(-27,5.8,53.35)];
  const s=name==='approach'?(liveMode?activeAtThroat():(subject||activeAtThroat()||sim.trains[1])):pickService();
  if(!s)return [V(61,3,44),V(58,2,10)];const k=side(s.track);
  if(name==='approach'){let z=clamp(s.state==='departure'?s.z-s.length:s.z,-283,30),xx=pathX(s.track,z);return [V(xx-16,9,z+21),V(xx,2.4,z-4)]}
- let z=s.state==='away'?49:Math.max(rear+10,s.z),x=pathX(s.track,z);return [V(x+k*(s.track===3?8.2:5.7),2.57,z+(s.track===3?7.4:9.3)-drift*1.6),V(x+.15*k,2.15,z-12.5-drift*2)]
+ let z=s.state==='away'?49:Math.max(rear+10,s.z),x=pathX(s.track,z);return [V(x+k*(s.track===3?8.2:5.7),2.57,Math.min(z+(s.track===3?7.4:9.3)-drift*1.6,buffer(s.track)-3.4)),V(x+.15*k,2.15,z-12.5-drift*2)]
 }
 function setRoof(){station.roof.visible=!(roofCut||autoCut);$('#roof').setAttribute('aria-pressed',String(!station.roof.visible));$('#roof span').textContent=station.roof.visible?'Cut roof':'Restore roof'}
 function highlight(name){if(name==='passage')name='gallery';document.body.classList.toggle('inside', name!=='overview');document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('sel',b.dataset.view===name);b.setAttribute('aria-pressed',String(b.dataset.view===name))})}
@@ -178,7 +182,7 @@ function lighting(){
  const phase=altitude>.42?'Daylight':altitude>-.09?'Golden hour':altitude>-.5?'Blue hour':'Night';
  $('#skyText').textContent=phase;$('#sky i').dataset.icon=phase==='Night'?'moon':'sun';drawIcons($('#sky'));$('#sky').title='Change lighting · '+phase
 }
-let boardKey='',drawerKey='',cardId=null;
+let drawerKey='',cardId=null;
 function openCard(id){cardId=id;panel('card');$('#drawer').scrollTop=0;$('#close').focus({preventScroll:true})}
 function paintCard(){
  const actor=liveMode?actors.find(s=>s.id===cardId):sim.trains.find(s=>s.type===cardId);
@@ -211,20 +215,21 @@ view.addEventListener('pointerup',e=>{const tap=press&&press.id===e.pointerId&&M
 
 function refreshBoard(){
  const now=Date.now()/1000,list=[...sim.trains].sort((a,b)=>a.scheduled-b.scheduled),current=liveMode?localClock(now):displayTime(sim.time);
- const calls=liveMode?displayed(liveData.calls,boardKind,now):[];
- const rows=liveMode?calls.map(c=>({time:localClock(c[boardKind].plan??c[boardKind].when),code:c.cat+' '+c.number,to:boardKind==='arrival'?c.from:c.to,track:formatPlatform(c[boardKind]),status:eventStatus(c,c[boardKind])})):
- list.map(s=>({time:displayTime(s.scheduled),code:s.code,to:s.to,track:s.track,status:status(s)}));
- const arrivals=liveMode&&boardKind==='arrival';
- const platformRows=arrivals?displayed(liveData.calls,'departure',now).map(c=>({
-  track:c.departure.platform.track,time:localClock(c.departure.plan??c.departure.when),to:c.to,code:c.cat+' '+c.number,status:eventStatus(c,c.departure)
- })):rows.map((r,i)=>({...r,track:liveMode?calls[i].departure.platform.track:r.track}));
- platformDisplays(platformRows,liveMode?actors:sim.trains,current);
- const key=JSON.stringify([liveMode,arrivals,current,rows.slice(0,4)]);
- if(key!==boardKey){
-  boardKey=key;const g=boardCtx;g.fillStyle='#182122';g.fillRect(0,0,1024,384);g.fillStyle='#e7e8d8';g.font='600 40px Arial';g.fillText(arrivals?'ARRIVI   /   Arrivals':'PARTENZE   /   Departures',27,51);g.font='27px monospace';g.fillStyle='#d5af63';g.fillText(current,902,47);
-  g.font='20px monospace';g.fillText('ORA      TRENO        '+(arrivals?'PROVENIENZA':'DESTINAZIONE')+'                 BIN.',27,99);
-  rows.slice(0,4).forEach((r,i)=>{const y=144+i*63;g.fillStyle='#dbb776';g.font='bold 29px monospace';g.fillText(r.time,27,y);g.fillText(r.code,164,y,210);g.fillText(r.to,398,y,490);g.fillText(String(r.track),915,y,98);g.font='17px monospace';g.fillStyle='#b8c2ad';g.fillText(r.status.toUpperCase(),398,y+21)});boardTexture.needsUpdate=true;
+ const platformRows={};
+ for(const kind of ['arrival','departure']){
+  const isArrival=kind==='arrival';
+  const calls=liveMode?displayed(liveData.calls,kind,now):[];
+  const rows=liveMode?calls.map(c=>({time:localClock(c[kind].plan??c[kind].when),code:c.cat+' '+c.number,
+   to:isArrival?c.from:c.to,track:formatPlatform(c[kind]),status:eventStatus(c,c[kind])})):
+   list.map(s=>({time:displayTime(isArrival?s.scheduled-s.dwell:s.scheduled),code:s.code,
+    to:isArrival?s.from:s.to,track:s.track,status:status(s)}));
+  concourseBoards(kind,rows,current);
+  if(!isArrival)platformRows.departure=rows.map((r,i)=>({...r,track:liveMode?calls[i].departure.platform.track:r.track}));
  }
+ const activeTrains=liveMode?actors:sim.trains;
+ platformDisplays(platformRows.departure,activeTrains,current);
+ platformGates(activeTrains);
+ const key=JSON.stringify([liveMode,boardKind,current,list.map(s=>[s.code,s.scheduled,status(s)])]);
  if(clockKey!==current){clockKey=current;const [hh,mm]=current.split(':');clockPaint.fillStyle='#313936';clockPaint.fillRect(0,0,96,160);
   clockPaint.font='bold 64px Georgia';clockPaint.textAlign='center';clockPaint.fillStyle='#e7e6d6';clockPaint.fillText(hh,48,69);clockPaint.fillText(mm,48,143);clockMap.needsUpdate=true}
  $('#time').textContent=current;
@@ -276,7 +281,13 @@ function followTrain(actor){
 document.querySelectorAll('[data-drawer]').forEach(b=>b.onclick=()=>panel(drawer===b.dataset.drawer?null:b.dataset.drawer));
 function closePanel(){panel(null);view.focus({preventScroll:true})}
 $('#close').onclick=closePanel;
-document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{following=false;selectedTrain=null;tourAge=({overview:0,platform:44,east:0,concourse:60,tickets:62,gallery:75})[b.dataset.view];manualUntil=performance.now()+6500;go(b.dataset.view);panel(null)});
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{following=false;selectedTrain=null;tourAge=({overview:0,platform:44,east:0,concourse:60,tickets:62,counters:64,galleryEntry:76,fountain:80,escalators:67,gallery:75})[b.dataset.view];manualUntil=performance.now()+6500;go(b.dataset.view);panel(null)});
+$('#galleryViews').onchange=e=>{
+ const name=e.target.value;if(!name)return;
+ following=false;selectedTrain=null;manualUntil=performance.now()+8000;
+ go(name);panel(null);view.focus({preventScroll:true});
+ e.target.value='';
+};
 $('#roof').onclick=()=>{roofCut=station.roof.visible;autoCut=false;setRoof()};
 $('#tour').onclick=()=>{following=false;tour=!tour;$('#tour').setAttribute('aria-pressed',String(tour));if(tour){tourAge=0;manualUntil=0;go('overview')}else transition=null};
 $('#pause').onclick=()=>{paused=!paused;const btn=$('#pause');btn.setAttribute('aria-label',paused?'Resume simulation':'Pause simulation');btn.title=btn.getAttribute('aria-label');btn.innerHTML='<i data-icon="'+(paused?'play':'pause')+'"></i>';drawIcons(btn);$('#live').style.background=paused?'#938c80':''};
@@ -305,6 +316,7 @@ function render(now){
  if(!liveMode&&!paused)sim.advance(dt*speed);
  if(liveMode)playLive(Date.now()/1000);else for(let i=0;i<trains.length;i++)trains[i].update(sim.trains[i]);
  const activity=liveMode?real:sim.time;tram(activity);devices();
+ fountain(activity,clamp((Math.cos(lightPhase*2*Math.PI+1)+.32)/.72));
  if(Math.floor(activity*16)!==cadence){crowd(activity,liveMode?actorByType:null);cadence=Math.floor(activity*16)}
  if(Math.floor(real*3)!==nightTick){lighting();refreshBoard();nightTick=Math.floor(real*3)}
  move(dt);$('#needle').style.transform='rotate('+(-ctrl.getAzimuthalAngle()*180/Math.PI-33)+'deg)';renderer.render(scene,camera);$('#loading').hidden=true

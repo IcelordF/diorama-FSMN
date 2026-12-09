@@ -6,10 +6,10 @@ export const side=n=>n===17?1:n===18?-1:n%2?-1:1;
 export const ease=x=>x*x*(3-2*x);
 export const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
 export const fleet=[
- {type:'freccia',name:'Frecciarossa 1000',operator:'Trenitalia',code:'FR 9535',to:'Roma Termini',track:10,cars:8,length:202,w:2.924,h:4.08,route:'east',dwell:170},
- {type:'rock',name:'Regionale Rock',operator:'Trenitalia · Toscana',code:'R 18473',to:'Pisa Centrale',track:3,cars:5,length:136.8,w:2.8,h:4.3,route:'west',dwell:125},
- {type:'italo',name:'Italo AGV 575',operator:'Italo',code:'IT 8938',to:'Torino Porta Nuova',track:12,cars:11,length:200,w:2.985,h:3.98,route:'east',dwell:155},
- {type:'argento',name:'Frecciargento ETR 485',operator:'Trenitalia',code:'FA 8596',to:'Genova Piazza Principe',track:8,cars:9,length:236.6,w:2.8,h:4,route:'central',dwell:140}
+ {type:'freccia',name:'Frecciarossa 1000',operator:'Trenitalia',code:'FR 9535',from:'Milano Centrale',to:'Roma Termini',track:10,cars:8,length:202,w:2.924,h:4.08,route:'east',dwell:170},
+ {type:'rock',name:'Regionale Rock',operator:'Trenitalia · Toscana',code:'R 18473',from:'Empoli',to:'Pisa Centrale',track:3,cars:5,length:136.8,w:2.8,h:4.3,route:'west',dwell:125},
+ {type:'italo',name:'Italo AGV 575',operator:'Italo',code:'IT 8938',from:'Roma Termini',to:'Torino Porta Nuova',track:12,cars:11,length:200,w:2.985,h:3.98,route:'east',dwell:155},
+ {type:'argento',name:'Frecciargento ETR 485',operator:'Trenitalia',code:'FA 8596',from:'Roma Termini',to:'Genova Piazza Principe',track:8,cars:9,length:236.6,w:2.8,h:4,route:'central',dwell:140}
 ];
 export function pathX(track,z){
  const straight=track>=16?253:207;

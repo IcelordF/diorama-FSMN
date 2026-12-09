@@ -14,8 +14,17 @@ try{
  await page.evaluate(()=>atlasInspect.shot('overview',.06));
  await page.screenshot({path:dest+'struttura-stazione.png'});
  await page.evaluate(()=>atlasInspect.shot('tickets',.06));await page.screenshot({path:dest+'salone-biglietti.png'});
+ await page.evaluate(()=>atlasInspect.shot('counters',.06));await page.screenshot({path:dest+'sportelli.png'});
  await page.evaluate(()=>atlasInspect.at([-31,2.4,57],[34,4.6,50]));await page.screenshot({path:dest+'galleria-testa.png'});
- await page.evaluate(()=>atlasInspect.at([19,2.8,53],[10,4,36]));await page.screenshot({path:dest+'tabellone-banchina.png'});
+ await page.evaluate(()=>atlasInspect.at([18,2.6,56],[39,3.8,49.8]));await page.screenshot({path:dest+'varchi-banchine.png'});
+ await page.evaluate(()=>atlasInspect.at([19,2.8,53],[10,3.4,40]));await page.screenshot({path:dest+'tabellone-banchina.png'});
+ await page.selectOption('#galleryViews','escalators');
+ await page.evaluate(()=>atlasInspect.shot('escalators',.06));await page.screenshot({path:dest+'scale-mobili.png'});
+ await page.evaluate(()=>atlasInspect.shot('fountain',.06));await page.screenshot({path:dest+'fontana.png'});
+ await page.evaluate(()=>atlasInspect.shot('galleryEntry',.06));await page.screenshot({path:dest+'accesso-galleria.png'});
+ await page.evaluate(()=>atlasInspect.at([-10,-3.39,141.76],[14,-3.16,137.95]));await page.screenshot({path:dest+'galleria-commerciale.png'});
+ await page.evaluate(()=>atlasInspect.at([45,2.35,9],[42,3.05,-89]));await page.screenshot({path:dest+'banchine-libere.png'});
+ await page.evaluate(()=>atlasInspect.shot('concourse',.43));await page.screenshot({path:dest+'galleria-notte.png'});
  await page.evaluate(()=>atlasInspect.shot('concourse',.145));
  const camera=()=>page.evaluate(()=>atlasInspect.state().camera);
  let before=await camera();
@@ -62,6 +71,7 @@ try{
  await page.waitForTimeout(600);assert.equal(await page.evaluate(()=>atlasInspect.state().time),saved);
  await page.click('#modeSim');await page.click('#boardBtn');assert.equal(await page.locator('button.service').count(),4);await page.click('[data-train=argento]');assert.ok(await page.locator('#drawer').isHidden());
  await page.evaluate(()=>atlasInspect.shot('platform',.84,'italo'));
+ await page.screenshot({path:dest+'selezione-treno.png'});
  const canvas=await page.locator('#scene').boundingBox();
  const centre={x:canvas.x+canvas.width/2,y:canvas.y+canvas.height/2};
  await page.mouse.click(centre.x,centre.y);await page.waitForSelector('.trainCard',{timeout:6000});

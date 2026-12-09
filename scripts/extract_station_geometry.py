@@ -65,21 +65,25 @@ def split_polygon(poly, axis, limit, keep_above):
             outside.append(cut)
     return inside, outside
 
-def portal_apertures(tri):
-    # Shape three see-through passages in the photo-mapped entrance faces.
-    polygons = [tri]
+def clip_opening(polygons, limits):
+    result = []
+    for poly in polygons:
+        for axis,limit,above in limits:
+            if not poly:
+                break
+            poly, outer = split_polygon(poly,axis,limit,above)
+            if len(outer) >= 3:
+                result.append(outer)
+    return result
+
+def portal_apertures(polygons, near, far):
     for center in (-9.95,-.8,8.35):
-        result = []
-        for poly in polygons:
-            for axis,limit,above in [(2,88,True),(2,107,False),
-                                     (0,center-2.42,True),(0,center+2.42,False),
-                                     (1,3.44,False)]:
-                if not poly:
-                    break
-                poly, outer = split_polygon(poly,axis,limit,above)
-                if len(outer) >= 3:
-                    result.append(outer)
-        polygons = result
+        polygons = clip_opening(polygons, [(2,near,True),(2,far,False),
+                                          (0,center-2.42,True),(0,center+2.42,False),
+                                          (1,3.44,False)])
+    return polygons
+
+def triangles(polygons):
     for polygon in polygons:
         for i in range(1,len(polygon)-1):
             yield (polygon[0],polygon[i],polygon[i+1])
@@ -105,8 +109,19 @@ for node in model['nodes']:
             lift = flat and top>4.5 and z>36 and -53<x<76
             tone = finish(material, top>4.5, flat)
             target = geometry[('roof/' if lift else '')+tone]
-            opening = not flat and min(v[2] for v in tri)<107 and max(v[2] for v in tri)>88 and min(ys)<3.44
-            for face in portal_apertures(tri) if opening else (tri,):
+            faces = [tri]
+            if not flat and min(ys)<3.44 and min(v[2] for v in tri)<107:
+                for near,far in [(60.35,61.55),(88,107)]:
+                    if max(v[2] for v in tri)>near and min(v[2] for v in tri)<far:
+                        faces = portal_apertures(faces,near,far)
+            if not flat and min(ys)<4.03 and min(v[2] for v in tri)<62 and max(v[2] for v in tri)>60.28:
+                faces = clip_opening(faces,[(2,60.28,True),(2,62,False),(0,-22.4,True),(0,-17.6,False),(1,4.03,False)])
+            # Replace roof surfaces within the new concourse glazing footprint.
+            if (flat or min(ys)>6.6) and top>6.6 and min(v[2] for v in tri)<59.15 and max(v[2] for v in tri)>41.7:
+                faces = clip_opening(faces, [(2,41.7,True),(2,59.15,False),
+                                             (0,-48.45,True),(0,64.45,False),
+                                             (1,6.6,True)])
+            for face in triangles(faces):
                 target.extend(round(part,3) for v in face for part in v)
 
 output = Path(__file__).resolve().parents[1] / 'public/data/station-structure.json'
